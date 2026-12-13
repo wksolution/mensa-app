@@ -39,7 +39,8 @@ concurrency:
 jobs:
   sync:
     # This automation belongs to the iOS fork only — never run it upstream.
-    if: github.repository == 'wksolution/MensaApp'
+    # Pin both WK and the iOS fork by ID so an upstream sync or a rename cannot change the target.
+    if: github.repository_owner_id == '330445016' && github.repository_id == '1249466547'
     runs-on: ubuntu-latest
     timeout-minutes: 15
 

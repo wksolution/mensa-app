@@ -5,7 +5,7 @@ Releases are split across two repositories:
 - **Upstream (`lkaesberg/MensaApp`)** ships **Android**. Publishing a GitHub
   Release there (`gh release create v1.1.0 --notes "…"`) creates the version
   tag and triggers `release-play-store.yml`.
-- **This fork (`wksolution/MensaApp`)** ships **iOS**. GitHub never propagates
+- **This fork (`wksolution/mensa-app`)** ships **iOS**. GitHub never propagates
   tags to forks ("Sync fork" only moves branches), so
   `sync-upstream-tags.yml` polls upstream twice an hour: each new upstream
   release tag is merged into this fork's `main` (the fork carries iOS-only
