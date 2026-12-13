@@ -39,7 +39,7 @@ concurrency:
 jobs:
   sync:
     # This automation belongs to the iOS fork only — never run it upstream.
-    if: github.repository == 'jpwahle/MensaApp'
+    if: github.repository == 'wksolution/MensaApp'
     runs-on: ubuntu-latest
     timeout-minutes: 15
 

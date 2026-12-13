@@ -33,7 +33,7 @@ concurrency:
 
 jobs:
   raise:
-    if: github.repository == 'jpwahle/MensaApp'
+    if: github.repository == 'wksolution/MensaApp'
     runs-on: ubuntu-latest
     timeout-minutes: 10
 

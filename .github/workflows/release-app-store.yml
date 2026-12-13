@@ -46,7 +46,7 @@ jobs:
   submit:
     # iOS releases happen on this fork (Xcode Cloud and the ASC secrets live
     # here) — keep upstream from running this if the file is ever merged there.
-    if: github.repository == 'jpwahle/MensaApp'
+    if: github.repository == 'wksolution/MensaApp'
     runs-on: ubuntu-latest
     timeout-minutes: 150
 
