@@ -2,6 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
     <dict>
+        <!-- Kept at the top: the iOS fork (wksolution/mensa-app) adds its keys at the end. -->
+        <key>NSCameraUsageDescription</key>
+        <string>Damit du dein Essen fotografieren und das Foto mit anderen Gästen teilen kannst.</string>
         <key>CADisableMinimumFrameDurationOnPhone</key>
         <true/>
         <key>CFBundleDisplayName</key>

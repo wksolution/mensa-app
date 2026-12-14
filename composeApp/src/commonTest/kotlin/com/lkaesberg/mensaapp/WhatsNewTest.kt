@@ -31,6 +31,24 @@ class WhatsNewTest {
     }
 
     @Test
+    fun anAnnouncementForAnotherPlatformIsSkipped() {
+        val withIosOnly = all + Announcement(3, listOf(highlight("iphone")), available = false)
+        assertEquals(listOf("menu"), WhatsNew.unseen(1, true, withIosOnly).map { it.title(com.lkaesberg.mensaapp.data.Locale.De) })
+    }
+
+    @Test
+    fun aHighlightRepeatedByALaterAnnouncementShowsOnce() {
+        val camera = highlight("camera")
+        val repeated = listOf(
+            Announcement(1, listOf(camera, highlight("ratings"))),
+            Announcement(2, listOf(camera)),
+        )
+        val de = com.lkaesberg.mensaapp.data.Locale.De
+        assertEquals(listOf("camera", "ratings"), WhatsNew.unseen(0, true, repeated).map { it.title(de) })
+        assertEquals(listOf("camera"), WhatsNew.unseen(1, true, repeated).map { it.title(de) })
+    }
+
+    @Test
     fun theAnnouncementsHaveDistinctIds() {
         val ids = WhatsNew.announcements.map { it.id }
         assertEquals(ids.size, ids.toSet().size)

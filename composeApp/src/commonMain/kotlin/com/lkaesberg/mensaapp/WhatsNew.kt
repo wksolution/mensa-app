@@ -18,13 +18,18 @@ import com.russhwolf.settings.Settings
  * who already uses the app sees it on their next start, once. New users don't:
  * finishing the onboarding marks every announcement as seen.
  */
-class Announcement(val id: Int, val highlights: List<Highlight>)
+class Announcement(
+    val id: Int,
+    val highlights: List<Highlight>,
+    /** False skips the whole announcement here, e.g. one only for iPhone. */
+    val available: Boolean = true,
+)
 
 class Highlight(
     val icon: ImageVector,
     private val de: Pair<String, String>,   // title to text
     private val en: Pair<String, String>,
-    /** False leaves it out where it can't be used, e.g. the Android-only camera. */
+    /** False leaves it out where it can't be used, e.g. the camera on the web. */
     val available: Boolean = true,
 ) {
     fun title(locale: Locale): String = (if (locale == Locale.De) de else en).first
@@ -34,18 +39,26 @@ class Highlight(
 object WhatsNew {
     private const val SEEN_KEY = "whats_new_seen"
 
+    private val camera = Highlight(
+        icon = Icons.Filled.PhotoCamera,
+        de = "Fotografiere dein Essen" to
+            "Öffne ein Gericht von heute und tippe oben auf die Kamera. Dein Foto sehen dann alle in der App. Das geht auch bei Beilagen und Desserts.",
+        en = "Photograph your food" to
+            "Open one of today's dishes and tap the camera at the top. Everyone in the app then sees your photo. Works for sides and desserts too.",
+        available = photoCaptureSupported,
+    )
+
     val announcements: List<Announcement> = listOf(
+        Announcement(
+            // The camera came to iPhone after announcement 1, which iPhone users saw without it.
+            id = 2,
+            highlights = listOf(camera),
+            available = getPlatform().isIos,
+        ),
         Announcement(
             id = 1, // the release after v1.3.7: guest photos, ratings and side pictures from 1.3.x
             highlights = listOf(
-                Highlight(
-                    icon = Icons.Filled.PhotoCamera,
-                    de = "Fotografiere dein Essen" to
-                        "Öffne ein Gericht von heute und tippe oben auf die Kamera. Dein Foto sehen dann alle in der App. Das geht auch bei Beilagen und Desserts.",
-                    en = "Photograph your food" to
-                        "Open one of today's dishes and tap the camera at the top. Everyone in the app then sees your photo. Works for sides and desserts too.",
-                    available = photoCaptureSupported,
-                ),
+                camera,
                 Highlight(
                     icon = Icons.Filled.Star,
                     de = "Bewerte Gerichte" to
@@ -68,11 +81,12 @@ object WhatsNew {
      * What a guest who last saw announcement [seenId] hasn't seen yet, newest
      * first, so someone skipping several updates gets all of them at once.
      * Nothing before the onboarding is done: a new user has nothing to catch up on.
+     * A highlight that several of those announcements repeat shows once.
      */
     fun unseen(seenId: Int, onboarded: Boolean, all: List<Announcement> = announcements): List<Highlight> =
         if (!onboarded) emptyList()
-        else all.filter { it.id > seenId }.sortedByDescending { it.id }
-            .flatMap { it.highlights }.filter { it.available }
+        else all.filter { it.id > seenId && it.available }.sortedByDescending { it.id }
+            .flatMap { it.highlights }.filter { it.available }.distinct()
 
     fun pending(settings: Settings): List<Highlight> =
         unseen(settings.getInt(SEEN_KEY, 0), settings.getBoolean("onboarded", false))
