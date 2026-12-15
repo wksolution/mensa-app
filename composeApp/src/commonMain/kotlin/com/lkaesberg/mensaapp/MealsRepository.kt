@@ -14,6 +14,34 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.todayIn
 
+/**
+ * The rows the feed shows. A row can be deactivated for three reasons, and
+ * `deactivated_at` alone doesn't distinguish them:
+ *
+ *   • the canteen closed and upstream dropped the whole day — the plan should
+ *     stay visible, greyed out via MealCard's deactivatedAt handling, instead
+ *     of the feed going blank;
+ *   • the dish was taken off while being served (sold out, swapped) — the sync
+ *     flags it `removed_during_service`, and it stays as "Nicht mehr da";
+ *   • a counter was renamed, retired or corrected before opening while the
+ *     rest of the day is still served (e.g. "Turm Vegan" → "Turm Vegan Kombi")
+ *     — the stale row has to go, the API is the ground truth.
+ *
+ * A still-active row for today means upstream is publishing the day, so any
+ * other deactivated sibling is a real removal. Only when the entire day is
+ * deactivated do we keep the rows as a closed-canteen memento. Past and future
+ * corrections stay filtered unconditionally.
+ */
+internal fun visibleOnFeed(rows: List<MealDate>, today: LocalDate): List<MealDate> {
+    val todayStillServed = rows.any { md ->
+        md.deactivatedAt == null && LocalDate.parse(md.servedOn) == today
+    }
+    return rows.filter { md ->
+        md.deactivatedAt == null || md.takenOff ||
+            (!todayStillServed && LocalDate.parse(md.servedOn) == today)
+    }
+}
+
 class MealsRepository(private val postgrest: Postgrest) {
 
     suspend fun getCanteens(): List<Canteen> = try {
@@ -60,32 +88,12 @@ class MealsRepository(private val postgrest: Postgrest) {
             !title.isNullOrBlank() && !MenuStructure.isNonDish(title)
         }
 
-        // Today's rows can be deactivated for two very different reasons, and
-        // `deactivated_at` alone doesn't distinguish them:
-        //
-        //   • the canteen closed and upstream dropped the whole day — the plan
-        //     should stay visible, greyed out via MealCard's deactivatedAt
-        //     handling, instead of the feed going blank;
-        //   • a single counter was renamed or retired while the rest of the day
-        //     is still served (e.g. "Turm Vegan" → "Turm Vegan Kombi") — the
-        //     stale row has to go, the API is the ground truth.
-        //
-        // A still-active row for today means upstream is publishing the day, so
-        // any deactivated sibling is a real removal. Only when the entire day is
-        // deactivated do we keep the rows as a closed-canteen memento. Past and
-        // future deactivations stay filtered unconditionally.
-        val todayStillServed = titled.any { md ->
-            md.deactivatedAt == null && LocalDate.parse(md.servedOn) == today
-        }
-
-        val visible = titled.filter { md ->
-            md.deactivatedAt == null ||
-                (!todayStillServed && LocalDate.parse(md.servedOn) == today)
-        }
+        val visible = visibleOnFeed(titled, today)
         val order = MenuStructure.feedOrder(MenuStructure.staples(visible))
         return visible
             .groupBy { LocalDate.parse(it.servedOn) }
-            .mapValues { entry -> entry.value.sortedWith(order) }
+            // A dish taken off during service follows the ones still served.
+            .mapValues { entry -> entry.value.sortedWith(order).sortedBy { it.takenOff } }
     }
 
     /**
@@ -114,7 +122,10 @@ class MealsRepository(private val postgrest: Postgrest) {
             order("served_on", Order.DESCENDING)
         }.decodeList<MealDate>()
 
-        raw.filter { it.deactivatedAt == null && !MenuStructure.isNonDish(it.meals?.title.orEmpty()) }
+        // A dish taken off during service was still served that day.
+        raw.filter {
+            (it.deactivatedAt == null || it.takenOff) && !MenuStructure.isNonDish(it.meals?.title.orEmpty())
+        }
     } catch (e: Throwable) {
         println("Error fetching meal history for canteen $canteenId: ${e.message}")
         emptyList()

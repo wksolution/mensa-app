@@ -18,6 +18,12 @@
 // (canteen_id, served_on) pairs we successfully fetched becomes the
 // "alive" set; rows in DB for those keys not in this run get
 // deactivated_at = now(). Rows that reappear get re-activated.
+//
+// The plan also changes while it is served (see _shared/service.ts): a dish
+// that turns into another under the same <speise id> gets a new meals row,
+// a counter keeps one meal_dates row per dish it served that day, and a dish
+// leaving the plan after opening is flagged removed_during_service so the
+// app keeps it as "Nicht mehr da".
 
 // deno-lint-ignore-file no-explicit-any
 import { DOMParser, Element } from 'https://deno.land/x/deno_dom/deno-dom-wasm.ts';
@@ -32,6 +38,7 @@ import {
 import { CANTEEN_SLUGS, CANTEEN_EXTERNAL_IDS, resolveKnownCanteen } from '../_shared/canteens.ts';
 import { CODE_RE, parseEuroCents, stripAllergenParens } from '../_shared/text.ts';
 import { classifyCourse, Course, foldMenuLabel, isNonDishEntry, parseAccompaniments } from '../_shared/menu.ts';
+import { berlinClock, sameDish, takenOffDuringService } from '../_shared/service.ts';
 
 const URL_BASE = 'https://app.studentenwerk-goettingen.de/api/mensaplanAll';
 const SCRAPE_CONCURRENCY = 4;
@@ -258,7 +265,7 @@ function parseDayXml(xml: string): ParsedDay {
 // ───── DB ──────────────────────────────────────────────────────────────────
 
 interface UpsertResult {
-  // keys "<canteen_id>|<category>" of meal_dates we successfully wrote, per day
+  // keys "<canteen_id>|<category>|<meal_id>" of meal_dates we successfully wrote, per day
   seenByDay: Map<string, Set<string>>;
   // canteen_ids we actually resolved this run — deactivation is scoped to
   // these so a canteen we skipped doesn't get its whole plan soft-deleted.
@@ -269,6 +276,8 @@ interface UpsertResult {
   unknownCanteens: string[];
   ok: number;
   fail: number;
+  // The write itself failed: nothing may be taken off the plan this run.
+  writeFailed: boolean;
 }
 
 async function upsertDay(speisen: Speise[], mensaNames: string[]): Promise<UpsertResult> {
@@ -277,8 +286,9 @@ async function upsertDay(speisen: Speise[], mensaNames: string[]): Promise<Upser
   const unknownCanteens: string[] = [];
   let ok = 0;
   let fail = 0;
+  let writeFailed = false;
   if (mensaNames.length === 0) {
-    return { seenByDay, resolvedCanteenIds, unknownCanteens, ok, fail };
+    return { seenByDay, resolvedCanteenIds, unknownCanteens, ok, fail, writeFailed };
   }
 
   try {
@@ -346,8 +356,9 @@ async function upsertDay(speisen: Speise[], mensaNames: string[]): Promise<Upser
     }
     const mealPayloads = [...mealRowByExternalId.values()];
     if (mealPayloads.length === 0) {
-      return { seenByDay, resolvedCanteenIds, unknownCanteens, ok, fail };
+      return { seenByDay, resolvedCanteenIds, unknownCanteens, ok, fail, writeFailed };
     }
+    await detachSwappedDishes(mealRowByExternalId);
     const { data: upsertedMeals, error: mealErr } = await supabase
       .from('meals')
       .upsert(mealPayloads, { onConflict: 'external_id' })
@@ -358,8 +369,11 @@ async function upsertDay(speisen: Speise[], mensaNames: string[]): Promise<Upser
       mealIdByExternalId.set(m.external_id, m.id);
     }
 
-    // 3. Bulk upsert meal_dates. Dedupe by (canteen_id, served_on, category)
-    //    only — that's the upsert conflict target. The legacy
+    // 3. Bulk upsert meal_dates, one row per dish at a counter: the conflict
+    //    target has the meal (2026-12-14 migration). A counter can list two
+    //    dishes (CGiN "Basic 1" on 2026-12-16), and when its dish changes
+    //    during the day the new dish gets its own row while the old one
+    //    stays, for deactivateStale() to mark as taken off. The legacy
     //    (meal_id, canteen_id, served_on) UNIQUE was dropped in the
     //    2026-05-10 migration, so the same dish can now legitimately appear
     //    under two categories on one day (e.g. "Menü 1" + "Salatbuffet").
@@ -371,13 +385,14 @@ async function upsertDay(speisen: Speise[], mensaNames: string[]): Promise<Upser
         fail++;
         continue;
       }
-      const primaryKey = `${canteenId}|${s.date}|${s.category}`;
+      const primaryKey = `${canteenId}|${s.date}|${s.category}|${mealId}`;
       dateRowByPrimary.set(primaryKey, {
         meal_id: mealId,
         canteen_id: canteenId,
         served_on: s.date,
         category: s.category,
         deactivated_at: null,
+        removed_during_service: false,
         mittag: s.mittag,
         sort_order: s.sortOrder,
         price_students: s.priceStudents,
@@ -387,27 +402,32 @@ async function upsertDay(speisen: Speise[], mensaNames: string[]): Promise<Upser
         price_employees_cents: parseEuroCents(s.priceEmployees),
         price_guests_cents: parseEuroCents(s.priceGuests),
       });
-      let set = seenByDay.get(s.date);
-      if (!set) seenByDay.set(s.date, (set = new Set()));
-      set.add(`${canteenId}|${s.category}`);
     }
     const datePayloads = [...dateRowByPrimary.values()];
     if (datePayloads.length > 0) {
       const { error: dateErr } = await supabase
         .from('meal_dates')
         .upsert(datePayloads, {
-          onConflict: 'canteen_id,served_on,category',
+          onConflict: 'canteen_id,served_on,category,meal_id',
           ignoreDuplicates: false,
         });
       if (dateErr) throw dateErr;
+    }
+    // Only what was written counts as still on the plan.
+    for (const row of datePayloads) {
+      const day = row.served_on as string;
+      let set = seenByDay.get(day);
+      if (!set) seenByDay.set(day, (set = new Set()));
+      set.add(`${row.canteen_id}|${row.category}|${row.meal_id}`);
     }
     ok = datePayloads.length;
   } catch (e) {
     log('bulk upsert error:', e);
     fail += speisen.length - ok;
+    writeFailed = true;
   }
 
-  return { seenByDay, resolvedCanteenIds, unknownCanteens, ok, fail };
+  return { seenByDay, resolvedCanteenIds, unknownCanteens, ok, fail, writeFailed };
 }
 
 async function deactivateStale(
@@ -418,7 +438,7 @@ async function deactivateStale(
   if (successfulDays.length === 0 || resolvedCanteenIds.size === 0) return 0;
   const { data, error } = await supabase
     .from('meal_dates')
-    .select('id, canteen_id, served_on, category, deactivated_at')
+    .select('id, meal_id, canteen_id, served_on, category, deactivated_at')
     .in('served_on', successfulDays)
     // Scope to canteens this run actually resolved. Without it, a canteen we
     // skipped (unknown name) or that upstream omitted would have its entire
@@ -428,29 +448,89 @@ async function deactivateStale(
     log('deactivate: select error', error);
     return 0;
   }
+  const now = new Date();
+  const clock = berlinClock(now);
+  const openTimes = await openingTimes([...resolvedCanteenIds], clock.weekday);
   const stale: string[] = [];
+  const takenOff: string[] = [];
   for (const row of data ?? []) {
     if (row.deactivated_at) continue;
     const seen = seenByDay.get(row.served_on);
-    const key = `${row.canteen_id}|${row.category}`;
-    if (!seen || !seen.has(key)) stale.push(row.id);
+    const key = `${row.canteen_id}|${row.category}|${row.meal_id}`;
+    if (seen?.has(key)) continue;
+    const restOfDay = [...(seen ?? [])].some((k) => k.startsWith(`${row.canteen_id}|`));
+    const served = takenOffDuringService(row.served_on, clock, openTimes.get(row.canteen_id) ?? null, restOfDay);
+    (served ? takenOff : stale).push(row.id);
   }
-  if (stale.length === 0) return 0;
-  const nowISO = new Date().toISOString();
+  const nowISO = now.toISOString();
   let updated = 0;
-  for (let i = 0; i < stale.length; i += 200) {
-    const chunk = stale.slice(i, i + 200);
-    const { error: upErr, count } = await supabase
-      .from('meal_dates')
-      .update({ deactivated_at: nowISO }, { count: 'exact' })
-      .in('id', chunk);
-    if (upErr) {
-      log('deactivate: update error', upErr);
-      continue;
+  for (const [ids, removedDuringService] of [[stale, false], [takenOff, true]] as const) {
+    for (let i = 0; i < ids.length; i += 200) {
+      const chunk = ids.slice(i, i + 200);
+      const { error: upErr, count } = await supabase
+        .from('meal_dates')
+        .update(
+          { deactivated_at: nowISO, removed_during_service: removedDuringService },
+          { count: 'exact' },
+        )
+        .in('id', chunk);
+      if (upErr) {
+        log('deactivate: update error', upErr);
+        continue;
+      }
+      updated += count ?? chunk.length;
     }
-    updated += count ?? chunk.length;
   }
+  if (takenOff.length > 0) log(`${takenOff.length} dish(es) taken off during service`);
   return updated;
+}
+
+/** Today's opening time ("HH:MM:SS") per canteen, from mensa-hours-sync. Missing = unknown. */
+async function openingTimes(canteenIds: string[], weekday: number): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (canteenIds.length === 0) return out;
+  const { data, error } = await supabase
+    .from('canteen_hours')
+    .select('canteen_id, open_time')
+    .eq('day_of_week', weekday)
+    .in('canteen_id', canteenIds);
+  if (error) {
+    log('opening times: select error', error);
+    return out;
+  }
+  for (const row of data ?? []) if (row.open_time) out.set(row.canteen_id, row.open_time);
+  return out;
+}
+
+/**
+ * An upstream id whose dish changed into a different one (a swap during the
+ * day, not a corrected name) gives up its id, so the upsert creates a new
+ * meals row for the new dish. The old row keeps its photos, ratings, picture
+ * and servings.
+ */
+async function detachSwappedDishes(rows: Map<number, Record<string, unknown>>): Promise<void> {
+  const ids = [...rows.keys()];
+  const swapped: string[] = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data, error } = await supabase
+      .from('meals')
+      .select('id, external_id, title, clean_title')
+      .in('external_id', ids.slice(i, i + 200));
+    if (error) throw error;
+    for (const old of (data ?? []) as Array<{ id: string; external_id: number; title: string; clean_title: string | null }>) {
+      const now = rows.get(old.external_id);
+      if (!now) continue;
+      const before = old.clean_title || old.title || '';
+      const after = (now.clean_title as string) || (now.title as string) || '';
+      if (before && after && !sameDish(before, after)) {
+        log(`↷ ${old.external_id}: "${before}" became "${after}" — new dish`);
+        swapped.push(old.id);
+      }
+    }
+  }
+  if (swapped.length === 0) return;
+  const { error } = await supabase.from('meals').update({ external_id: null }).in('id', swapped);
+  if (error) throw error;
 }
 
 // ───── HTTP entry ──────────────────────────────────────────────────────────
@@ -517,7 +597,7 @@ Deno.serve(async (req) => {
   const upsert = await upsertDay(allSpeisen, allMensaNames);
   totalOk = upsert.ok;
   totalFail = upsert.fail;
-  const deactivated = await deactivateStale(
+  const deactivated = upsert.writeFailed ? 0 : await deactivateStale(
     successfulDays,
     upsert.seenByDay,
     upsert.resolvedCanteenIds,

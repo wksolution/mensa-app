@@ -95,6 +95,11 @@ data class MealDate(
     // absent on databases without the deactivation migration; that's fine —
     // it stays null and the meal is treated as active.
     @SerialName("deactivated_at") val deactivatedAt: String? = null,
+    // Set by the sync when the dish left the plan after the canteen opened while
+    // the rest of the day stayed (sold out, swapped for another dish). It was
+    // served, so the app keeps it as "Nicht mehr da" instead of hiding it like a
+    // correction of the plan (2026-12-14).
+    @SerialName("removed_during_service") val removedDuringService: Boolean = false,
     // "lunch" | "afternoon" | null. Drives the time-separator on the feed.
     @SerialName("meal_period") val mealPeriod: String? = null,
     // Upstream `<mittag>` integer (2026-05-07 migration). 0 = served whenever
@@ -115,7 +120,10 @@ data class MealDate(
 
     // Embedded join, will be null if not requested
     val meals: Meal? = null,
-)
+) {
+    /** Taken off the plan while it was being served: shown as "Nicht mehr da", still rateable. */
+    val takenOff: Boolean get() = deactivatedAt != null && removedDuringService
+}
 
 @Serializable
 data class CanteenHours(

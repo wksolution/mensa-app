@@ -82,7 +82,9 @@ fun MealCard(
     sidePhotos: Map<String, List<String>> = emptyMap(),
 ) {
     val palette = MensaTheme.palette
-    val isDeactivated = !forceActive && (mealDate.deactivatedAt != null || forceDeactivated)
+    // Taken off during service: dimmed even while the canteen is open.
+    val takenOff = mealDate.takenOff
+    val isDeactivated = takenOff || (!forceActive && (mealDate.deactivatedAt != null || forceDeactivated))
     val s = LocalStrings.current
     val locale = LocalAppLocale.current
     val titleText = mealDate.meals?.titleFor(locale)?.takeIf { it.isNotBlank() }
@@ -232,7 +234,9 @@ fun MealCard(
                         }
                     }
                 }
-                if (priceText != null) {
+                if (takenOff) {
+                    Text(text = s.takenOff, color = palette.sub, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                } else if (priceText != null) {
                     Text(
                         text = priceText,
                         color = palette.forestDark,

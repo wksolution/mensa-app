@@ -41,7 +41,7 @@ jobs:
           java-version: '21'
 
       - name: "⚙️ Setup Gradle"
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
 
       - name: "🔢 Derive version"
         id: version
@@ -80,6 +80,12 @@ jobs:
             -Pmensa.versionCode=${{ steps.version.outputs.code }} \
             -Pmensa.versionName=${{ steps.version.outputs.name }}
 
+      # Right after the signed build: the upload keystore is gone before any later step
+      # (an outside action among them) runs.
+      - name: "🧹 Remove keystore"
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload-keystore.jks"
+
       - name: "📝 Prepare release notes"
         env:
           RELEASE_BODY: ${{ github.event.release.body }}
@@ -96,7 +102,7 @@ jobs:
           printf '%s' "$NOTES" > distribution/whatsnew/whatsnew-en-US
 
       - name: "🚀 Upload to Google Play"
-        uses: r0adkll/upload-google-play@v1
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.lkaesberg.mensaapp
@@ -112,7 +118,3 @@ jobs:
           name: mensa-app-${{ steps.version.outputs.name }}-aab
           path: composeApp/build/outputs/bundle/release/composeApp-release.aab
           if-no-files-found: warn
-
-      - name: "🧹 Remove keystore"
-        if: always()
-        run: rm -f "$RUNNER_TEMP/upload-keystore.jks"

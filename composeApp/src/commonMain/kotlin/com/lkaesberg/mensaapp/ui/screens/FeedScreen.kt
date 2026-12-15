@@ -376,6 +376,7 @@ fun FeedScreen(
                                         // Same rule as the dish cards: dimmed once the canteen has closed.
                                         deactivated = !keepTodayActive &&
                                             (showAsClosed || counter?.deactivatedAt != null),
+                                        takenOff = counter?.takenOff == true,
                                     )
                                 }
                             }

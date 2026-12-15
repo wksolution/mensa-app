@@ -71,6 +71,7 @@ data class Strings(
     val price: String,
     val pricePer100g: String,          // price box heading for weighed buffets
     val per100g: String,               // suffix after a buffet's price on the card
+    val takenOff: String,              // in place of the price: taken off the plan during service
     val priceTable: String,
     val openingHours: String,
     val locationCampus: String,
@@ -252,6 +253,7 @@ val StringsDe = Strings(
     price = "PREIS",
     pricePer100g = "PREIS JE 100 G",
     per100g = "/ 100 g",
+    takenOff = "Nicht mehr da",
     priceTable = "Preise",
     openingHours = "Öffnungszeiten",
     locationCampus = "STANDORT · ZENTRALCAMPUS",
@@ -433,6 +435,7 @@ val StringsEn = Strings(
     price = "PRICE",
     pricePer100g = "PRICE PER 100 G",
     per100g = "/ 100 g",
+    takenOff = "No longer available",
     priceTable = "Prices",
     openingHours = "Opening hours",
     locationCampus = "LOCATION · CENTRAL CAMPUS",

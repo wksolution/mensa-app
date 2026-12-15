@@ -33,6 +33,7 @@ import com.lkaesberg.mensaapp.data.Locale
 import com.lkaesberg.mensaapp.data.MenuStructure
 import com.lkaesberg.mensaapp.data.SideGroup
 import com.lkaesberg.mensaapp.i18n.LocalAppLocale
+import com.lkaesberg.mensaapp.i18n.LocalStrings
 import com.lkaesberg.mensaapp.ui.MensaTheme
 import com.lkaesberg.mensaapp.ui.MonoNumericStyle
 
@@ -58,7 +59,7 @@ fun CounterCard(
     sidePhotos: Map<String, List<String>> = emptyMap(),
 ) {
     val locale = LocalAppLocale.current
-    val isDeactivated = !forceActive && (mealDate.deactivatedAt != null || forceDeactivated)
+    val isDeactivated = mealDate.takenOff || (!forceActive && (mealDate.deactivatedAt != null || forceDeactivated))
     val options = remember(mealDate.id, mealDate.meals, locale) { MenuStructure.counterOptions(mealDate, locale) }
     // Favourites and pictures are keyed by the German name; line the English
     // options up by position when both lists match, otherwise use what's shown.
@@ -74,6 +75,7 @@ fun CounterCard(
         favorites = favorites,
         priceText = priceText,
         deactivated = isDeactivated,
+        takenOff = mealDate.takenOff,
         onClick = onClick,
         modifier = modifier,
         sidePhotos = sidePhotos,
@@ -93,6 +95,8 @@ fun SideGroupCard(
     modifier: Modifier = Modifier,
     priceText: String? = null,
     deactivated: Boolean = false,
+    /** The group's counter was taken off during service: "Nicht mehr da" instead of the price. */
+    takenOff: Boolean = false,
     /** Guest photos by [MenuStructure.sideKey]; the newest replaces the generated picture. */
     sidePhotos: Map<String, List<String>> = emptyMap(),
 ) {
@@ -102,7 +106,8 @@ fun SideGroupCard(
         pictures = group.items,
         favorites = group.items.map { favoriteSides.containsSide(it) },
         priceText = priceText,
-        deactivated = deactivated,
+        deactivated = deactivated || takenOff,
+        takenOff = takenOff,
         onClick = onClick,
         modifier = modifier,
         sidePhotos = sidePhotos,
@@ -120,6 +125,7 @@ private fun OptionsCard(
     favorites: List<Boolean>,
     priceText: String?,
     deactivated: Boolean,
+    takenOff: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     sidePhotos: Map<String, List<String>> = emptyMap(),
@@ -141,7 +147,14 @@ private fun OptionsCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Eyebrow(text = label, modifier = Modifier.weight(1f, fill = false))
-            if (priceText != null) {
+            if (takenOff) {
+                Text(
+                    text = LocalStrings.current.takenOff,
+                    color = palette.sub,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            } else if (priceText != null) {
                 Text(
                     text = priceText,
                     color = palette.forestDark,

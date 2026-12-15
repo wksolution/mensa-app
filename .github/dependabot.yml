@@ -1,0 +1,9 @@
+version: 2
+updates:
+  # The workflows pin their actions to full commit SHAs (setup-gradle, upload-google-play);
+  # Dependabot opens the PRs that move those pins to new releases.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5
