@@ -2,6 +2,7 @@ package com.lkaesberg.mensaapp
 
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 /**
  * Pasta/Teppan-Yaki style "choose your sauce" meals carry a `fleisch` icon
@@ -29,14 +30,28 @@ internal fun mealMatchesDietaryFilters(mealDate: MealDate, selectedDietaryFilter
     }
 }
 
+/** Standard German Mittagstisch cutoff that splits the day into lunch and afternoon. */
+internal val LUNCH_CUTOFF = LocalTime(14, 30)
+
 /**
- * Only Zentralmensa serves an afternoon menu — everywhere else closes at
- * 14:30 or earlier, so the upstream never ships "Nachmittagsangebot" rows
- * for them anyway and we hide the whole section. For Zentralmensa itself
- * Saturday is lunch-only (close 14:30), so hide afternoon there too.
+ * Only Zentralmensa serves an afternoon menu, and only on days it stays open
+ * past the lunch cutoff. Everywhere else closes at 14:30 or earlier, so the
+ * upstream never ships "Nachmittagsangebot" rows for them anyway and we hide
+ * the whole section.
+ *
+ * [close] is the canteen's closing time on the meals' day. It decides when
+ * known: dishes served all day (`mittag == 2`) are on the plan of a day that
+ * ends at 14:30 too (Friday, the lecture-free weeks), where they used to form
+ * an afternoon section "14:30 – 14:30". Without it the weekday has to do:
+ * Saturday is lunch-only.
  */
-internal fun shouldHideAfternoonMealsForCanteenOnDate(canteen: Canteen?, meals: List<MealDate>): Boolean {
+internal fun shouldHideAfternoonMealsForCanteenOnDate(
+    canteen: Canteen?,
+    meals: List<MealDate>,
+    close: LocalTime? = null,
+): Boolean {
     if (canteen?.name?.trim()?.lowercase() != "zentralmensa") return true
+    if (close != null) return close <= LUNCH_CUTOFF
     val servedOn = meals.firstOrNull()?.servedOn ?: return false
     val dayOfWeek = runCatching { LocalDate.parse(servedOn).dayOfWeek }.getOrNull() ?: return false
     return dayOfWeek == DayOfWeek.SATURDAY
@@ -86,3 +101,31 @@ internal fun separateMealsByPeriod(meals: List<MealDate>, hideAfternoon: Boolean
     }
     return PeriodBuckets(lunch.toList(), afternoon.toList())
 }
+
+/** The two services of a day the feed can show. */
+internal enum class MealPeriod { Lunch, Afternoon }
+
+/**
+ * When a service runs on a day that opens at [open] and closes at [close]:
+ * lunch up to the cutoff, the afternoon from it. A day without an afternoon
+ * service is one long lunch (Bistro HAWK runs 07:45–14:45; capping it at 14:30
+ * would mislead). Null when the service has no time that day, so nothing ever
+ * reads "14:30 – 14:30".
+ */
+internal fun periodHours(
+    period: MealPeriod,
+    open: LocalTime,
+    close: LocalTime,
+    hasAfternoon: Boolean,
+): Pair<LocalTime, LocalTime>? {
+    val (start, end) = when (period) {
+        MealPeriod.Lunch -> open to (if (hasAfternoon && close > LUNCH_CUTOFF) LUNCH_CUTOFF else close)
+        MealPeriod.Afternoon -> maxOf(open, LUNCH_CUTOFF) to close
+    }
+    return if (end > start) start to end else null
+}
+
+/** The service a day opens on: the afternoon once today's lunch is over, lunch on any other day. */
+internal fun defaultPeriod(isToday: Boolean, now: LocalTime): MealPeriod =
+    if (isToday && now >= LUNCH_CUTOFF) MealPeriod.Afternoon else MealPeriod.Lunch
+

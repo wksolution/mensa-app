@@ -72,6 +72,16 @@ data class Strings(
     val pricePer100g: String,          // price box heading for weighed buffets
     val per100g: String,               // suffix after a buffet's price on the card
     val takenOff: String,              // in place of the price: taken off the plan during service
+    val periodLunch: String,           // the feed's lunch / afternoon switch
+    val periodAfternoon: String,
+    val periodRunning: String,         // in the switch, in place of the dish count: being served right now
+    val occupancyWeakerShort: String,  // in the feed's status line, after the opening hours
+    val occupancyStrongerShort: String,
+    val emptyToday: String,            // a day with nothing on the plan: today, an earlier day, a later day
+    val emptyTodayHint: String,
+    val emptyPast: String,
+    val emptyPastHint: String,
+    val emptyFuture: String,
     val priceTable: String,
     val openingHours: String,
     val locationCampus: String,
@@ -254,6 +264,16 @@ val StringsDe = Strings(
     pricePer100g = "PREIS JE 100 G",
     per100g = "/ 100 g",
     takenOff = "Nicht mehr da",
+    periodLunch = "Mittag",
+    periodAfternoon = "Nachmittag",
+    periodRunning = "läuft",
+    occupancyWeakerShort = "weniger los als sonst",
+    occupancyStrongerShort = "mehr los als sonst",
+    emptyToday = "Heute steht noch nichts auf dem Plan.",
+    emptyTodayHint = "Versuche es später noch einmal oder wähle einen anderen Tag.",
+    emptyPast = "An diesem Tag stand nichts auf dem Plan.",
+    emptyPastHint = "Wähle einen anderen Tag.",
+    emptyFuture = "Für diesen Tag steht noch nichts auf dem Plan.",
     priceTable = "Preise",
     openingHours = "Öffnungszeiten",
     locationCampus = "STANDORT · ZENTRALCAMPUS",
@@ -436,6 +456,16 @@ val StringsEn = Strings(
     pricePer100g = "PRICE PER 100 G",
     per100g = "/ 100 g",
     takenOff = "No longer available",
+    periodLunch = "Lunch",
+    periodAfternoon = "Afternoon",
+    periodRunning = "now",
+    occupancyWeakerShort = "quieter than usual",
+    occupancyStrongerShort = "busier than usual",
+    emptyToday = "Nothing on today's plan yet.",
+    emptyTodayHint = "Try again later or pick another day.",
+    emptyPast = "Nothing was on the plan that day.",
+    emptyPastHint = "Pick another day.",
+    emptyFuture = "Nothing on the plan for this day yet.",
     priceTable = "Prices",
     openingHours = "Opening hours",
     locationCampus = "LOCATION · CENTRAL CAMPUS",

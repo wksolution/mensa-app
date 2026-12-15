@@ -42,6 +42,9 @@ internal fun visibleOnFeed(rows: List<MealDate>, today: LocalDate): List<MealDat
     }
 }
 
+/** How many days before today the feed can go back to. Older servings are in the dish archive. */
+internal const val FEED_PAST_DAYS = 14
+
 class MealsRepository(private val postgrest: Postgrest) {
 
     suspend fun getCanteens(): List<Canteen> = try {
@@ -62,10 +65,14 @@ class MealsRepository(private val postgrest: Postgrest) {
         emptyMap()
     }
 
-    /** Like [getMealsForCanteen] but throws on network / server errors. */
-    suspend fun fetchMealsForCanteen(canteenId: String): Map<LocalDate, List<MealDate>> {
+    /**
+     * Like [getMealsForCanteen] but throws on network / server errors.
+     * [pastDays] is how far back the plan starts: yesterday for everything that
+     * looks ahead (reminders, other canteens), [FEED_PAST_DAYS] for the feed.
+     */
+    suspend fun fetchMealsForCanteen(canteenId: String, pastDays: Int = 1): Map<LocalDate, List<MealDate>> {
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
-        val yesterday = today.minus(1, DateTimeUnit.DAY)
+        val since = today.minus(pastDays, DateTimeUnit.DAY)
 
         // Embed the meal information via a join. New schema columns
         // (clean_title, sides, allergens, additives, meal_period) decode
@@ -73,7 +80,7 @@ class MealsRepository(private val postgrest: Postgrest) {
         val raw = postgrest["meal_dates"].select(columns = Columns.raw("*,meals(*)")) {
             filter {
                 eq("canteen_id", canteenId)
-                gte("served_on", yesterday.toString())
+                gte("served_on", since.toString())
             }
             order("served_on", Order.ASCENDING)
         }.decodeList<MealDate>()

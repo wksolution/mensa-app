@@ -116,7 +116,7 @@ Click **Next** until you reach *Store listing preview*, check it, and click **Sa
   - rules that define what's not allowed, accepted before the first upload;
   - an automatic check before a photo goes live;
   - a "Melden"/"Report" button on every guest photo;
-  - automatic removal after two reports, and a review list for you
+  - automatic removal after five reports, and a review list for you
     (`photo_reports_open` in Supabase);
   - no more uploads for installs whose photos were taken down twice.
 

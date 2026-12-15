@@ -158,7 +158,7 @@ private fun OptionsCard(
                 Text(
                     text = priceText,
                     color = palette.forestDark,
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     style = MonoNumericStyle,
                     fontWeight = FontWeight.Bold,
                 )

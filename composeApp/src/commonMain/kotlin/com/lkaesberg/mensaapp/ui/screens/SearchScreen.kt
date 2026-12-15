@@ -49,9 +49,11 @@ import com.lkaesberg.mensaapp.ui.MonoNumericStyle
 import com.lkaesberg.mensaapp.ui.components.DietPip
 import com.lkaesberg.mensaapp.ui.components.Plate
 import kotlin.time.Clock
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.minus
 import kotlinx.datetime.todayIn
 
 @Composable
@@ -69,7 +71,9 @@ fun SearchScreen(
     val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
 
     val filtered = remember(mealsByDate, query, activeFilters.value) {
-        val all = mealsByDate.flatMap { (d, list) -> list.map { d to it } }
+        // The plan reaches back further for the feed; search looks ahead (from yesterday, as before).
+        val searched = mealsByDate.filterKeys { it >= today.minus(1, DateTimeUnit.DAY) }
+        val all = searched.flatMap { (d, list) -> list.map { d to it } }
             .filter { (_, md) ->
                 val title = md.meals?.cleanTitle ?: md.meals?.title ?: ""
                 if (title.contains(query, ignoreCase = true)) return@filter true

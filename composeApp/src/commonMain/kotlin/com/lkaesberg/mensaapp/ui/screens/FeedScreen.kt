@@ -1,12 +1,16 @@
 package com.lkaesberg.mensaapp.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,8 +20,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -45,15 +53,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lkaesberg.mensaapp.Canteen
+import com.lkaesberg.mensaapp.FEED_PAST_DAYS
 import com.lkaesberg.mensaapp.MealDate
+import com.lkaesberg.mensaapp.MealPeriod
 import com.lkaesberg.mensaapp.MealsAppState
 import com.lkaesberg.mensaapp.containsFavorite
+import com.lkaesberg.mensaapp.defaultPeriod
 import com.lkaesberg.mensaapp.normalizeFavoriteKey
 import com.lkaesberg.mensaapp.mealMatchesDietaryFilters
+import com.lkaesberg.mensaapp.periodHours
 import com.lkaesberg.mensaapp.separateMealsByPeriod
 import com.lkaesberg.mensaapp.shouldHideAfternoonMealsForCanteenOnDate
 import com.lkaesberg.mensaapp.data.CanteenStaticData
@@ -70,7 +84,8 @@ import com.lkaesberg.mensaapp.ui.components.FilterChipsRow
 import com.lkaesberg.mensaapp.ui.components.MealCard
 import com.lkaesberg.mensaapp.ui.components.MenuSectionHeader
 import com.lkaesberg.mensaapp.ui.components.SideGroupCard
-import com.lkaesberg.mensaapp.ui.components.OccupancyChip
+import com.lkaesberg.mensaapp.ui.components.PeriodOption
+import com.lkaesberg.mensaapp.ui.components.PeriodSwitch
 import com.lkaesberg.mensaapp.ui.components.TimeSeparator
 import kotlin.time.Clock
 import kotlinx.datetime.DateTimeUnit
@@ -120,27 +135,38 @@ fun FeedScreen(
 
     val tz = remember { TimeZone.currentSystemDefault() }
     val today = remember(Clock.System.todayIn(tz)) { Clock.System.todayIn(tz) }
-    // Date strip at the top: rolling next-6-days window starting today.
+    // The six days the date strip opens on: today and the five after it.
     // Includes weekends — the menu API serves Saturday plans for some
     // mensas, and excluding them (the old Mon–Fri behaviour) hid the
     // weekend slots entirely.
     val nextSix = remember(today) {
-        (0 until 6).map { today.plus(it, DateTimeUnit.DAY) }
+        (0 until VISIBLE_DAYS).map { today.plus(it, DateTimeUnit.DAY) }
     }
-    // Pager covers a wider window so the calendar picker can jump to any
-    // day the scraper has data for (the long-mode scrape pulls ~30 days
-    // ahead). Sort by epoch days so the resulting indexes map cleanly.
-    val datesWithData: Set<LocalDate> = remember(mealsByDate.keys, today) {
-        mealsByDate.keys.filter { it.toEpochDays() >= today.toEpochDays() }.toSet()
+    // Every day the feed can show: two weeks back to look something up, then
+    // on to the last day the plan covers (the long-mode scrape pulls ~30 days
+    // ahead). Consecutive days, so the date strip and the pager walk the same
+    // ones and a swipe always lands on the next chip.
+    val firstDate = remember(today) { today.minus(FEED_PAST_DAYS, DateTimeUnit.DAY) }
+    val datesWithData: Set<LocalDate> = remember(mealsByDate.keys, firstDate) {
+        mealsByDate.keys.filter { it >= firstDate }.toSet()
     }
-    val allDates: List<LocalDate> = remember(nextSix, datesWithData) {
-        (nextSix + datesWithData).distinct().sortedBy { it.toEpochDays() }
+    val allDates: List<LocalDate> = remember(firstDate, nextSix, datesWithData) {
+        val last = maxOf(nextSix.last(), datesWithData.maxOrNull() ?: nextSix.last())
+        generateSequence(firstDate) { it.plus(1, DateTimeUnit.DAY) }.takeWhile { it <= last }.toList()
     }
     val initialPage = remember(allDates, today) {
         allDates.indexOf(today).coerceAtLeast(0)
     }
     val pagerState = rememberPagerState(initialPage = initialPage) { allDates.size }
     val selectedDate = allDates.getOrElse(pagerState.currentPage) { today }
+    // The date strip opens on today and the five days after it.
+    val stripState = rememberLazyListState(initialFirstVisibleItemIndex = initialPage)
+    val selectedChipInView by remember(stripState, pagerState) {
+        derivedStateOf {
+            val first = stripState.firstVisibleItemIndex
+            pagerState.currentPage in first until first + VISIBLE_DAYS
+        }
+    }
 
     val canteenInfo = remember(selectedCanteen) {
         selectedCanteen?.name?.let { CanteenStaticData.matchFor(it) }
@@ -186,7 +212,8 @@ fun FeedScreen(
         )
         Spacer(Modifier.height(8.dp))
         DateStrip(
-            dates = nextSix,
+            state = stripState,
+            dates = allDates,
             selected = selectedDate,
             today = today,
             mealsByDate = mealsByDate,
@@ -197,8 +224,20 @@ fun FeedScreen(
                 scope.launch { pagerState.animateScrollToPage(idx) }
             },
         )
-        Spacer(Modifier.height(6.dp))
-        SelectedDateHeader(date = selectedDate, today = today)
+        // The strip says "Heute" and the weekdays itself. Further away (an
+        // earlier day, one picked in the calendar) or with the selected day
+        // scrolled out of the strip, the full date tells where you are.
+        AnimatedVisibility(visible = selectedDate !in nextSix || !selectedChipInView) {
+            SelectedDateHeader(
+                date = selectedDate,
+                today = today,
+                modifier = Modifier.padding(top = 6.dp),
+                // The strip follows the pager back to its usual six days.
+                onToday = if (selectedDate == today) null else {
+                    { scope.launch { pagerState.animateScrollToPage(allDates.indexOf(today).coerceAtLeast(0)) } }
+                },
+            )
+        }
         if (showDatePicker) {
             DatePickerSheet(
                 today = today,
@@ -214,15 +253,16 @@ fun FeedScreen(
             )
         }
         Spacer(Modifier.height(8.dp))
-        FilterChipsRow(
-            selected = selectedFilters.value,
-            onToggle = { kind ->
-                selectedFilters.value = if (kind in selectedFilters.value)
-                    selectedFilters.value - kind else selectedFilters.value + kind
-            }
-        )
-        Spacer(Modifier.height(4.dp))
 
+        // The service each day was switched to. A day nobody switched opens on
+        // the one that fits the time of day.
+        var periodChoice by rememberSaveable(
+            selectedCanteen?.id,
+            stateSaver = listSaver<Map<String, String>, String>(
+                save = { it.flatMap { (date, period) -> listOf(date, period) } },
+                restore = { it.chunked(2).associate { (date, period) -> date to period } },
+            ),
+        ) { mutableStateOf<Map<String, String>>(emptyMap()) }
         // Subscribe so hours loading triggers recomposition of the page below.
         val canteenHoursMap by state.canteenHours.collectAsState()
         HorizontalPager(
@@ -231,7 +271,10 @@ fun FeedScreen(
         ) { pageIdx ->
             val pageDate = allDates.getOrElse(pageIdx) { today }
             val isBeforeOpening = selectedCanteen?.let { state.beforeOpeningToday(it) } ?: false
-            val pageBuckets = remember(mealsByDate, pageDate, selectedFilters.value, selectedCanteen?.id) {
+            // The day's opening hours: they decide whether there is an afternoon
+            // service at all, and give both services their times.
+            val openClose = selectedCanteen?.let { state.openCloseFor(it, pageDate) }
+            val pageBuckets = remember(mealsByDate, pageDate, selectedFilters.value, selectedCanteen?.id, openClose) {
                 // Note: we deliberately do *not* hide DB-deactivated rows on
                 // today before opening any more. The scraper's deactivation
                 // pass races with the upstream's morning publish, so the
@@ -248,7 +291,7 @@ fun FeedScreen(
                     .filter { MenuStructure.isCounter(it) || mealMatchesDietaryFilters(it, filters) }
                     .takeIf { kept -> filters.isEmpty() || kept.any { !MenuStructure.isCounter(it) } }
                     .orEmpty()
-                val hideAfternoon = shouldHideAfternoonMealsForCanteenOnDate(selectedCanteen, all)
+                val hideAfternoon = shouldHideAfternoonMealsForCanteenOnDate(selectedCanteen, all, openClose?.second)
                 separateMealsByPeriod(all, hideAfternoon)
             }
             val lunchMeals = pageBuckets.lunch
@@ -266,66 +309,97 @@ fun FeedScreen(
             // the dimmed-history behaviour.
             val keepTodayActive = pageDate == today && !isCanteenPastClosing
 
-            if (activeMeals.isEmpty() && loadFailed) {
-                val s = com.lkaesberg.mensaapp.i18n.LocalStrings.current
-                Box(modifier = Modifier.fillMaxSize()) {
-                    EmptyState(
-                        title = s.offlineTitle,
-                        subtitle = s.offlineHint,
-                        icon = Icons.Filled.CloudOff,
-                        actionLabel = s.reload,
-                        actionEnabled = !refreshing,
-                        onAction = { state.refreshAll(scope) },
+            val s = com.lkaesberg.mensaapp.i18n.LocalStrings.current
+            // Two services that day: the switch picks which one the list shows.
+            val twoServices = lunchMeals.isNotEmpty() && afternoonMeals.isNotEmpty()
+            val now = Clock.System.now().toLocalDateTime(tz).time
+            val shownPeriod = when {
+                twoServices -> periodChoice[pageDate.toString()]?.let { name -> MealPeriod.entries.find { it.name == name } }
+                    ?: defaultPeriod(isToday = pageDate == today, now = now)
+                afternoonMeals.isNotEmpty() -> MealPeriod.Afternoon
+                else -> MealPeriod.Lunch
+            }
+            // Lunch runs from opening to the standard German Mittagstisch
+            // cutoff (14:30), the afternoon from there to closing. A day
+            // without an afternoon service is one long lunch.
+            val hasAfternoon = !shouldHideAfternoonMealsForCanteenOnDate(
+                selectedCanteen,
+                mealsByDate[pageDate].orEmpty(),
+                openClose?.second,
+            )
+            fun hoursOf(period: MealPeriod) =
+                openClose?.let { (open, close) -> periodHours(period, open, close, hasAfternoon) }
+
+            Column(modifier = Modifier.fillMaxSize()) {
+                if (twoServices) {
+                    val servingNow = pageDate == today && (selectedCanteen?.let { state.openNow(it) } ?: false)
+                    val periods = listOf(
+                        Triple(MealPeriod.Lunch, s.periodLunch, lunchMeals),
+                        Triple(MealPeriod.Afternoon, s.periodAfternoon, afternoonMeals),
                     )
-                }
-            } else if (activeMeals.isEmpty()) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    EmptyState(
-                        title = "Heute steht noch nichts auf dem Plan.",
-                        subtitle = "Versuche es später noch einmal oder wähle einen anderen Tag.",
+                    PeriodSwitch(
+                        options = periods.map { (period, name, meals) ->
+                            val running = servingNow && defaultPeriod(isToday = true, now = now) == period
+                            val hours = hoursOf(period)?.let { (from, to) -> "${fmtTime(from)}–${fmtTime(to)}" }
+                            // Dishes only — side and dessert counters aren't separate meals.
+                            val tail = if (running) s.periodRunning
+                            else s.dishesCount(meals.count { !MenuStructure.isCounter(it) })
+                            PeriodOption(name = name, detail = listOfNotNull(hours, tail).joinToString(" · "), runningNow = running)
+                        },
+                        selected = periods.indexOfFirst { it.first == shownPeriod },
+                        onSelect = { periodChoice = periodChoice + (pageDate.toString() to periods[it].first.name) },
+                        modifier = Modifier.padding(horizontal = 12.dp),
                     )
+                    Spacer(Modifier.height(8.dp))
                 }
-            } else {
-                // Derive Mittag / Nachmittag time ranges from the canteen's
-                // actual opening hours for this date. Lunch runs from open
-                // to the standard German Mittagstisch cutoff (14:30); the
-                // afternoon section only appears when the canteen stays open
-                // past that — i.e., Zentralmensa Mo–Do (and the upstream
-                // doesn't return afternoon rows for anyone else anyway).
-                val locale = com.lkaesberg.mensaapp.i18n.LocalAppLocale.current
-                val s = com.lkaesberg.mensaapp.i18n.LocalStrings.current
-                val openClose = selectedCanteen?.let { state.openCloseFor(it, pageDate) }
-                // Canteens without afternoon service render the full open
-                // window as lunch — capping at 14:30 only makes sense when
-                // there's a Nachmittag section the cutoff splits into.
-                val hasAfternoon = !shouldHideAfternoonMealsForCanteenOnDate(
-                    selectedCanteen,
-                    mealsByDate[pageDate].orEmpty(),
+                FilterChipsRow(
+                    selected = selectedFilters.value,
+                    onToggle = { kind ->
+                        selectedFilters.value = if (kind in selectedFilters.value)
+                            selectedFilters.value - kind else selectedFilters.value + kind
+                    }
                 )
-                val lunchLabel = periodLabel(
-                    period = MealPeriod.Lunch,
-                    openClose = openClose,
-                    locale = locale,
-                    hasAfternoon = hasAfternoon,
-                )
-                val afternoonLabel = periodLabel(
-                    period = MealPeriod.Afternoon,
-                    openClose = openClose,
-                    locale = locale,
-                    hasAfternoon = hasAfternoon,
-                )
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    for ((period, label, meals) in listOf(
-                        Triple("lunch", lunchLabel, lunchMeals),
-                        Triple("afternoon", afternoonLabel, afternoonMeals),
-                    )) {
-                        if (meals.isEmpty()) continue
-                        item(key = "sep-$period") {
-                            TimeSeparator(label = label)
+                Spacer(Modifier.height(4.dp))
+
+                if (activeMeals.isEmpty() && loadFailed) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        EmptyState(
+                            title = s.offlineTitle,
+                            subtitle = s.offlineHint,
+                            icon = Icons.Filled.CloudOff,
+                            actionLabel = s.reload,
+                            actionEnabled = !refreshing,
+                            onAction = { state.refreshAll(scope) },
+                        )
+                    }
+                } else if (activeMeals.isEmpty()) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        EmptyState(
+                            title = when {
+                                pageDate < today -> s.emptyPast
+                                pageDate > today -> s.emptyFuture
+                                else -> s.emptyToday
+                            },
+                            subtitle = if (pageDate < today) s.emptyPastHint else s.emptyTodayHint,
+                        )
+                    }
+                } else {
+                    val meals = if (shownPeriod == MealPeriod.Afternoon) afternoonMeals else lunchMeals
+                    // Switching the service starts its list at the top.
+                    val listState = rememberSaveable(shownPeriod, saver = LazyListState.Saver) { LazyListState() }
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        // The switch carries the times. A day with one service says them here.
+                        if (!twoServices) {
+                            item(key = "sep") {
+                                val word = (if (shownPeriod == MealPeriod.Afternoon) s.periodAfternoon else s.periodLunch).uppercase()
+                                val hours = hoursOf(shownPeriod)?.let { (from, to) -> " · ${fmtTime(from)} – ${fmtTime(to)}" }
+                                TimeSeparator(label = word + hours.orEmpty())
+                            }
                         }
                         // Already in MenuStructure.feedOrder: mains, staples, sides, desserts.
                         // Desserts need no header: the card itself is labelled "Dessert".
@@ -342,11 +416,11 @@ fun FeedScreen(
                                 MenuSection.Mains, MenuSection.Desserts -> null
                             }
                             if (header != null) {
-                                item(key = "hdr-$period-$section") {
+                                item(key = "hdr-$section") {
                                     MenuSectionHeader(label = header)
                                 }
                             }
-                            items(sectionMeals, key = { "$period-${it.id}" }) { md ->
+                            items(sectionMeals, key = { it.id }) { md ->
                                 FeedMealCard(
                                     state = state,
                                     md = md,
@@ -360,7 +434,7 @@ fun FeedScreen(
                                 )
                             }
                             if (section == MenuSection.Sides) {
-                                items(sideGroups, key = { "$period-side-${it.kind}-${it.counter?.id ?: "menus"}" }) { group ->
+                                items(sideGroups, key = { "side-${it.kind}-${it.counter?.id ?: "menus"}" }) { group ->
                                     val counter = group.counter
                                     val info = state.selectedInfo()
                                     SideGroupCard(
@@ -436,7 +510,6 @@ private fun FeedMealCard(
         forceDeactivated = showAsClosed,
         forceActive = forceActive,
         favoriteSides = favoriteSides,
-        sidePhotos = sidePhotos,
     )
 }
 
@@ -531,39 +604,56 @@ private fun StatusRow(
     val s = com.lkaesberg.mensaapp.i18n.LocalStrings.current
     val statusText = if (isOpen && closesAt != null) s.openUntil(closesAt) else s.closedLabel
     val statusColor = if (isOpen) palette.open else palette.closed
-    val occupancy = canteen?.id?.let { occupancyMap[it] }
-    Column(
+    // How busy it is compared to usual, while open. It takes the dish count's
+    // place: on a day with two services the switch below counts the dishes.
+    val busy = when (canteen?.id?.let { occupancyMap[it] }?.takeIf { isOpen }?.statusKey) {
+        "schwacher_als_sonst" -> s.occupancyWeakerShort
+        "starker_als_sonst" -> s.occupancyStrongerShort
+        else -> null
+    }
+    Row(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 0.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Box(
-                modifier = Modifier.size(6.dp).clip(CircleShape).background(statusColor),
-            )
+        Box(
+            modifier = Modifier.size(6.dp).clip(CircleShape).background(statusColor),
+        )
+        Text(
+            text = statusText,
+            color = palette.sub,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
+        val detail = busy ?: s.dishesCount(mealCount).takeIf { mealCount > 0 }
+        if (detail != null) {
+            Text("·", color = palette.sub.copy(alpha = 0.5f), fontSize = 12.sp)
             Text(
-                text = statusText,
+                text = detail,
                 color = palette.sub,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            if (mealCount > 0) {
-                Text("·", color = palette.sub.copy(alpha = 0.5f), fontSize = 12.sp)
-                Text(s.dishesCount(mealCount), color = palette.sub, fontSize = 12.sp)
-            }
-        }
-        // Occupancy text gets its own line so the long German "Heute weniger
-        // los als sonst" label doesn't wrap inside a constrained Row.
-        if (canteen != null && isOpen && occupancy != null) {
-            OccupancyChip(occupancy = occupancy, isOpen = true)
         }
     }
 }
 
+/** How many days the date strip shows side by side. */
+private const val VISIBLE_DAYS = 6
+
+/**
+ * The days as a strip that scrolls sideways. It opens on today and the five
+ * days after it, each as wide as when the strip was fixed; earlier days (and
+ * later ones) come in by swiping the strip. It follows the selected day only
+ * when that leaves the six on screen — swiping the menu past either end takes
+ * the strip along, anything inside leaves it where it is. Coming back to one
+ * of the opening six puts all six back.
+ */
 @Composable
 private fun DateStrip(
+    state: LazyListState,
     dates: List<LocalDate>,
     selected: LocalDate,
     today: LocalDate,
@@ -574,34 +664,66 @@ private fun DateStrip(
 ) {
     // Favourite sides and desserts mark a day too.
     val favoriteSideKeys = remember(favoriteSides) { favoriteSides.mapTo(HashSet()) { normalizeFavoriteKey(it) } }
-    val labels = com.lkaesberg.mensaapp.i18n.LocalStrings.current.weekdaysShort
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        dates.forEach { d ->
-            val label = labels[(d.dayOfWeek.isoDayNumber - 1).coerceAtLeast(0).coerceAtMost(6)]
-            val meals = mealsByDate[d].orEmpty()
-            val pickable = remember(meals) { MenuStructure.pickableItems(meals) }
-            val hasFav = meals.any { md ->
-                val key = MealEnrichment.enrich(md).cleanTitle.ifBlank { md.meals?.title ?: "" }
-                favoriteIds.containsFavorite(key) || favoriteIds.containsFavorite(md.meals?.title ?: "")
-            } || pickable.any { it in favoriteSideKeys }
-            DateChip(
-                label = label,
-                day = d.dayOfMonth,
-                isToday = d == today,
-                isSelected = d == selected,
-                hasFavorite = hasFav,
-                modifier = Modifier.weight(1f),
-                onClick = { onSelect(d) },
-            )
+    val s = com.lkaesberg.mensaapp.i18n.LocalStrings.current
+    val labels = s.weekdaysShort
+    val selectedIndex = dates.indexOf(selected)
+    val todayIndex = dates.indexOf(today)
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex < 0) return@LaunchedEffect
+        val first = state.firstVisibleItemIndex
+        val firstIsCut = state.firstVisibleItemScrollOffset > 0
+        val inView = selectedIndex in first until first + VISIBLE_DAYS && !(selectedIndex == first && firstIsCut)
+        when {
+            inView -> Unit
+            // Back among today and the next five: show those six, as always.
+            todayIndex >= 0 && selectedIndex in todayIndex until todayIndex + VISIBLE_DAYS ->
+                state.animateScrollToItem(todayIndex)
+            selectedIndex <= first -> state.animateScrollToItem(selectedIndex)
+            else -> state.animateScrollToItem(selectedIndex - (VISIBLE_DAYS - 1))
+        }
+    }
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val edge = 12.dp
+        val gap = 6.dp
+        val chipWidth = (maxWidth - edge * 2 - gap * (VISIBLE_DAYS - 1)) / VISIBLE_DAYS
+        LazyRow(
+            state = state,
+            contentPadding = PaddingValues(horizontal = edge),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            // Comes to rest on whole days, so six always fill the width.
+            flingBehavior = rememberSnapFlingBehavior(state, SnapPosition.Start),
+        ) {
+            items(dates, key = { it.toString() }) { d ->
+                val meals = mealsByDate[d].orEmpty()
+                val pickable = remember(meals) { MenuStructure.pickableItems(meals) }
+                val hasFav = meals.any { md ->
+                    val key = MealEnrichment.enrich(md).cleanTitle.ifBlank { md.meals?.title ?: "" }
+                    favoriteIds.containsFavorite(key) || favoriteIds.containsFavorite(md.meals?.title ?: "")
+                } || pickable.any { it in favoriteSideKeys }
+                DateChip(
+                    // Today says so itself, in place of a "Heute" line under the strip.
+                    label = if (d == today) s.today
+                    else labels[(d.dayOfWeek.isoDayNumber - 1).coerceAtLeast(0).coerceAtMost(6)],
+                    day = d.dayOfMonth,
+                    isToday = d == today,
+                    isSelected = d == selected,
+                    hasFavorite = hasFav,
+                    modifier = Modifier.width(chipWidth),
+                    onClick = { onSelect(d) },
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun SelectedDateHeader(date: LocalDate, today: LocalDate) {
+private fun SelectedDateHeader(
+    date: LocalDate,
+    today: LocalDate,
+    modifier: Modifier = Modifier,
+    /** Shown at the right as "Heute" when set: jumps back to today. */
+    onToday: (() -> Unit)? = null,
+) {
     val palette = MensaTheme.palette
     val s = com.lkaesberg.mensaapp.i18n.LocalStrings.current
     val diff = (date.toEpochDays() - today.toEpochDays()).toInt()
@@ -615,7 +737,7 @@ private fun SelectedDateHeader(date: LocalDate, today: LocalDate) {
         else -> null
     }
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -635,7 +757,22 @@ private fun SelectedDateHeader(date: LocalDate, today: LocalDate) {
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.2).sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
         )
+        if (onToday != null) {
+            Text(
+                text = s.today,
+                color = palette.forest,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button, onClick = onToday)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
     }
 }
 
@@ -684,49 +821,6 @@ private fun DatePickerSheet(
     ) {
         androidx.compose.material3.DatePicker(state = state)
     }
-}
-
-private enum class MealPeriod { Lunch, Afternoon }
-
-/** Standard German Mittagstisch cutoff used to split the day. */
-private val LUNCH_CUTOFF = kotlinx.datetime.LocalTime(14, 30)
-
-/**
- * "MITTAG · 11:30 – 14:30" / "NACHMITTAG · 14:30 – 18:00" — derived from
- * the canteen's actual open/close times for this date. Falls back to the
- * bare period word when hours are unknown.
- *
- * When `hasAfternoon == false` the canteen has no Nachmittag service, so
- * the lunch range covers the full open window (e.g. Bistro HAWK runs
- * 07:45–14:45 as one long lunch slot — capping at 14:30 would mislead).
- */
-private fun periodLabel(
-    period: MealPeriod,
-    openClose: Pair<kotlinx.datetime.LocalTime, kotlinx.datetime.LocalTime>?,
-    locale: com.lkaesberg.mensaapp.data.Locale,
-    hasAfternoon: Boolean,
-): String {
-    val word = when (period to (locale == com.lkaesberg.mensaapp.data.Locale.De)) {
-        MealPeriod.Lunch to true -> "MITTAG"
-        MealPeriod.Lunch to false -> "LUNCH"
-        MealPeriod.Afternoon to true -> "NACHMITTAG"
-        MealPeriod.Afternoon to false -> "AFTERNOON"
-        else -> ""
-    }
-    val oc = openClose ?: return word
-    val (open, close) = oc
-    val cutoffMin = LUNCH_CUTOFF.hour * 60 + LUNCH_CUTOFF.minute
-    val openMin = open.hour * 60 + open.minute
-    val closeMin = close.hour * 60 + close.minute
-    val (rangeStart, rangeEnd) = when (period) {
-        MealPeriod.Lunch -> when {
-            !hasAfternoon -> open to close                                // full window
-            closeMin < cutoffMin -> open to close                          // closes before cutoff
-            else -> open to LUNCH_CUTOFF                                   // standard split
-        }
-        MealPeriod.Afternoon -> (if (openMin > cutoffMin) open else LUNCH_CUTOFF) to close
-    }
-    return "$word · ${fmtTime(rangeStart)} – ${fmtTime(rangeEnd)}"
 }
 
 private fun fmtTime(t: kotlinx.datetime.LocalTime): String =

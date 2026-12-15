@@ -314,7 +314,8 @@ class MealsAppState(
         scope.launch {
             _refreshing.value = true
             try {
-                val plan = repository.fetchMealsForCanteen(canteen.id).mapValues { it.value.withoutHiddenPhotos() }
+                val plan = repository.fetchMealsForCanteen(canteen.id, pastDays = FEED_PAST_DAYS)
+                    .mapValues { it.value.withoutHiddenPhotos() }
                 _mealsByDate.value = plan
                 mealsCanteenId = canteen.id
                 _loadFailed.value = false

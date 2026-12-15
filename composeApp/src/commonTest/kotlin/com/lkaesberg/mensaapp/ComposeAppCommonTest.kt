@@ -7,6 +7,7 @@ import com.lkaesberg.mensaapp.data.MealEnrichment
 import com.lkaesberg.mensaapp.data.PriceResolver
 import com.lkaesberg.mensaapp.i18n.titleFor
 import com.lkaesberg.mensaapp.i18n.sidesFor
+import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -101,6 +102,80 @@ class ComposeAppCommonTest {
                 meals = listOf(sampleMealDate(servedOn = "2026-04-22"))
             )
         )
+    }
+
+    @Test
+    fun shouldHideAfternoonMealsForCanteenOnDate_hidesWhenTheDayEndsAtTheLunchCutoff() {
+        // Friday 2026-12-18: Zentralmensa closes at 14:30, but all-day dishes are
+        // on the plan. They must not form an afternoon section "14:30 – 14:30".
+        val zentralmensa = Canteen(id = "1", name = "Zentralmensa")
+        val friday = listOf(sampleMealDate(servedOn = "2026-12-18"))
+        assertTrue(shouldHideAfternoonMealsForCanteenOnDate(zentralmensa, friday, close = LocalTime(14, 30)))
+        assertTrue(shouldHideAfternoonMealsForCanteenOnDate(zentralmensa, friday, close = LocalTime(14, 0)))
+        // A weekday in the lecture-free weeks that ends at 14:30 as well.
+        assertTrue(
+            shouldHideAfternoonMealsForCanteenOnDate(
+                zentralmensa, listOf(sampleMealDate(servedOn = "2026-04-20")), close = LocalTime(14, 30),
+            )
+        )
+    }
+
+    @Test
+    fun shouldHideAfternoonMealsForCanteenOnDate_showsWhenOpenPastTheLunchCutoff() {
+        val zentralmensa = Canteen(id = "1", name = "Zentralmensa")
+        assertFalse(
+            shouldHideAfternoonMealsForCanteenOnDate(
+                zentralmensa, listOf(sampleMealDate(servedOn = "2026-12-17")), close = LocalTime(18, 0),
+            )
+        )
+        // The closing time wins over the weekday guess, e.g. a Saturday with long hours.
+        assertFalse(
+            shouldHideAfternoonMealsForCanteenOnDate(
+                zentralmensa, listOf(sampleMealDate(servedOn = "2026-04-18")), close = LocalTime(16, 0),
+            )
+        )
+    }
+
+    @Test
+    fun shouldHideAfternoonMealsForCanteenOnDate_otherCanteensStayLunchOnlyEvenWhenOpenLate() {
+        // Bistro HAWK runs until 14:45 as one long lunch slot.
+        assertTrue(
+            shouldHideAfternoonMealsForCanteenOnDate(
+                Canteen(id = "4", name = "Bistro HAWK"),
+                listOf(sampleMealDate(servedOn = "2026-04-22")),
+                close = LocalTime(14, 45),
+            )
+        )
+    }
+
+    @Test
+    fun periodHours_splitTheDayAtTheLunchCutoff() {
+        val open = LocalTime(11, 30)
+        assertEquals(open to LocalTime(14, 30), periodHours(MealPeriod.Lunch, open, LocalTime(18, 0), hasAfternoon = true))
+        assertEquals(LocalTime(14, 30) to LocalTime(18, 0), periodHours(MealPeriod.Afternoon, open, LocalTime(18, 0), hasAfternoon = true))
+        // Without an afternoon service the whole day is lunch.
+        assertEquals(LocalTime(7, 45) to LocalTime(14, 45), periodHours(MealPeriod.Lunch, LocalTime(7, 45), LocalTime(14, 45), hasAfternoon = false))
+        // A day that ends before the cutoff.
+        assertEquals(open to LocalTime(14, 0), periodHours(MealPeriod.Lunch, open, LocalTime(14, 0), hasAfternoon = true))
+    }
+
+    @Test
+    fun periodHours_neverGiveAnEmptyRange() {
+        // The Friday that showed "Nachmittag · 14:30 – 14:30".
+        assertEquals(null, periodHours(MealPeriod.Afternoon, LocalTime(11, 30), LocalTime(14, 30), hasAfternoon = true))
+        assertEquals(null, periodHours(MealPeriod.Afternoon, LocalTime(11, 30), LocalTime(14, 0), hasAfternoon = true))
+        // Opening only after the cutoff: the afternoon starts when the doors do.
+        assertEquals(LocalTime(15, 0) to LocalTime(18, 0), periodHours(MealPeriod.Afternoon, LocalTime(15, 0), LocalTime(18, 0), hasAfternoon = true))
+    }
+
+    @Test
+    fun defaultPeriod_isTheAfternoonOnceTodaysLunchIsOver() {
+        assertEquals(MealPeriod.Lunch, defaultPeriod(isToday = true, now = LocalTime(12, 40)))
+        assertEquals(MealPeriod.Lunch, defaultPeriod(isToday = true, now = LocalTime(14, 29)))
+        assertEquals(MealPeriod.Afternoon, defaultPeriod(isToday = true, now = LocalTime(14, 30)))
+        assertEquals(MealPeriod.Afternoon, defaultPeriod(isToday = true, now = LocalTime(17, 0)))
+        // Another day always opens on lunch, whatever the time.
+        assertEquals(MealPeriod.Lunch, defaultPeriod(isToday = false, now = LocalTime(17, 0)))
     }
 
     // ─── 2026-05-05 API migration: per-dish prices, locale-aware text ───

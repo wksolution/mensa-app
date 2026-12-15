@@ -1,9 +1,12 @@
 package com.lkaesberg.mensaapp
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.lkaesberg.mensaapp.data.Locale
 import com.lkaesberg.mensaapp.photo.photoCaptureSupported
@@ -50,6 +53,32 @@ object WhatsNew {
 
     val announcements: List<Announcement> = listOf(
         Announcement(
+            id = 3, // the tidied feed: lunch/afternoon switch, one-line sides, earlier days
+            highlights = listOf(
+                Highlight(
+                    icon = Icons.Filled.Schedule,
+                    de = "Mittag oder Nachmittag" to
+                        "Über der Liste wählst du jetzt, welches Angebot du siehst. Ab 14:30 Uhr öffnet die App mit dem Nachmittag.",
+                    en = "Lunch or afternoon" to
+                        "Above the list you now pick which service you see. From 2:30 pm the app opens on the afternoon.",
+                ),
+                Highlight(
+                    icon = Icons.Filled.ViewAgenda,
+                    de = "Aufgeräumte Gerichte" to
+                        "Der Preis steht oben rechts, die Beilagen in einer Zeile. So siehst du auf einen Blick, was es gibt.",
+                    en = "Tidier dishes" to
+                        "The price is at the top right, the sides in one line. You see at a glance what's on.",
+                ),
+                Highlight(
+                    icon = Icons.Filled.History,
+                    de = "Frühere Tage" to
+                        "Wische die Tage oben nach rechts und sieh nach, was es in den letzten zwei Wochen gab.",
+                    en = "Earlier days" to
+                        "Swipe the days at the top to the right to see what was served in the last two weeks.",
+                ),
+            ),
+        ),
+        Announcement(
             // The camera came to iPhone after announcement 1, which iPhone users saw without it.
             id = 2,
             highlights = listOf(camera),
@@ -69,9 +98,9 @@ object WhatsNew {
                 Highlight(
                     icon = Icons.Filled.Restaurant,
                     de = "Bilder für Beilagen" to
-                        "Gerichte zeigen ihre Beilagen jetzt als Bilder. Auf der Seite eines Gerichts öffnest du eine Beilage mit einem Tipp.",
+                        "Beilagen haben jetzt Bilder. Auf der Seite eines Gerichts öffnest du eine Beilage mit einem Tipp.",
                     en = "Pictures for sides" to
-                        "Dishes now show their sides as pictures. On a dish's page, tap a side to open it.",
+                        "Sides now have pictures. On a dish's page, tap a side to open it.",
                 ),
             ),
         ),
