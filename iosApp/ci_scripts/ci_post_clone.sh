@@ -12,8 +12,24 @@
 
 set -euxo pipefail
 
-# 1. Install JDK 21 (Homebrew is preinstalled on Xcode Cloud images)
-brew install --quiet openjdk@21
+# 1. Install JDK 21 (Homebrew is preinstalled on Xcode Cloud images).
+#    Homebrew's parallel downloads can collide on one file: build 47 (v1.5.1's
+#    commit) failed with "No such file or directory @ rb_file_s_rename -
+#    (…graphite2-1.3.15.bottle_manifest.json.incomplete, …)". Download one
+#    file at a time, and try up to three times, clearing what a failed try
+#    left half-downloaded.
+export HOMEBREW_DOWNLOAD_CONCURRENCY=1
+attempt=1
+until brew install --quiet openjdk@21; do
+  if [ "$attempt" -ge 3 ]; then
+    echo "ERROR: brew install openjdk@21 failed $attempt times"
+    exit 1
+  fi
+  echo "brew install openjdk@21 failed (try $attempt of 3); retrying in $((attempt * 20)) s"
+  find "$(brew --cache)" -name '*.incomplete' -delete 2>/dev/null || true
+  sleep $((attempt * 20))
+  attempt=$((attempt + 1))
+done
 
 # 2. Compute and verify the JDK path
 JDK_HOME="$(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"

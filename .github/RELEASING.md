@@ -126,7 +126,12 @@ silently.
   v1.5.1 got only a branch build), the script starts the enabled workflow
   that archives for the App Store and whose tag (or manual tag) start
   condition covers the tag, once. If no workflow qualifies, the log lists
-  each workflow with its tag start condition.
+  each workflow with its tag start condition. If Xcode Cloud does not list
+  the tag yet (v1.5.1's manual run: it never saw the tag), or cannot be read,
+  it checks again every 10 minutes until the wait ends.
+- **Homebrew in Xcode Cloud**: `ci_post_clone.sh` installs the JDK with
+  Homebrew's downloads one at a time and up to three tries; parallel
+  downloads once collided on a half-downloaded file and failed the build.
 - **A timed-out wait says why**: before failing, the script reads Xcode
   Cloud's builds of the tagged commit (read-only, same API key) and puts the
   cause in the error: no tag build started (start it in App Store Connect →
