@@ -9,7 +9,9 @@
 // without it the endpoint returns today only).
 //
 // Modes:
-//   "today" → just today (every-30-min cron during opening hours)
+//   "today" → just today (every-30-min cron during opening hours, and
+//              every 5 minutes around lunch, when the plan gets its edits:
+//              job mensa-menu-sync-lunch, see the 20261216 migration)
 //   "week"  → today..today+7  (daily cron)
 //   "long"  → today..today+42 (weekly cron; the API typically dries up
 //              somewhere around +30..40d, so over-asking is harmless)

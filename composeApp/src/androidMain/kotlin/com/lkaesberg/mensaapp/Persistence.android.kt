@@ -17,6 +17,11 @@ actual fun createAppSettings(): Settings {
     return SharedPreferencesSettings(ctx.getSharedPreferences(APP_PREFS_NAME, Context.MODE_PRIVATE))
 }
 
+actual fun createCacheSettings(): Settings {
+    val ctx = AndroidNotificationContext.contextOrNull() ?: return InMemorySettings()
+    return SharedPreferencesSettings(ctx.getSharedPreferences(APP_CACHE_NAME, Context.MODE_PRIVATE))
+}
+
 /** Tiny in-memory [Settings] used as a preview/test fallback. Not thread-safe. */
 private class InMemorySettings : Settings {
     private val store = mutableMapOf<String, Any?>()

@@ -11,12 +11,20 @@ import com.lkaesberg.mensaapp.data.UserRole
 import com.lkaesberg.mensaapp.notifications.NotificationScheduler
 import com.russhwolf.settings.Settings
 import io.github.jan.supabase.postgrest.postgrest
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Instant
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -24,6 +32,8 @@ import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.todayIn
+import kotlinx.serialization.builtins.ListSerializer
 
 /**
  * Shared, conversation-scoped state for the redesign — meals/canteens/prices
@@ -34,8 +44,50 @@ class MealsAppState(
     val settings: Settings,
     val favoritesManager: FavoritesManager,
     val notificationScheduler: NotificationScheduler,
+    cacheStore: Settings = createCacheSettings(),
 ) {
     val repository = MealsRepository(SupabaseProvider.client().postgrest)
+
+    // ─── what's kept, and for how long it counts as current ───
+
+    /** The last downloads, kept on the device for the next start. */
+    private val cache = OfflineCache(cacheStore)
+
+    /** When each kind of data last came from the server (for a copy from the device: when it did back then). */
+    private val fetchedAt = mutableMapOf<String, Instant>()
+    private val fetching = mutableMapOf<String, Job>()
+
+    private fun isFresh(key: String, shelfLife: Duration): Boolean =
+        fetchedAt[key]?.let { Clock.System.now() - it < shelfLife } == true
+
+    /**
+     * Runs [fetch] unless [key] is still inside its [shelfLife]; [force] skips
+     * the age check. [fetch] says whether the server answered, and only then
+     * does [key] count as fresh. Returns the request to wait for, also when it
+     * was already on its way; null when there is nothing to fetch.
+     *
+     * [fetch] starts right here, up to its first wait, so what it sets before
+     * that (a "loading" flag) is set when this returns.
+     */
+    private fun refresh(
+        scope: CoroutineScope,
+        key: String,
+        shelfLife: Duration,
+        force: Boolean = false,
+        fetch: suspend CoroutineScope.() -> Boolean,
+    ): Job? {
+        fetching[key]?.let { return it }
+        if (!force && isFresh(key, shelfLife)) return null
+        val job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            if (fetch()) fetchedAt[key] = Clock.System.now()
+        }
+        // Still running after its first stretch: it is waiting for an answer.
+        if (job.isActive) {
+            fetching[key] = job
+            job.invokeOnCompletion { if (fetching[key] === job) fetching.remove(key) }
+        }
+        return job
+    }
 
     private val _canteens = MutableStateFlow<List<Canteen>>(emptyList())
     val canteens: StateFlow<List<Canteen>> = _canteens.asStateFlow()
@@ -52,8 +104,14 @@ class MealsAppState(
     private val _history = MutableStateFlow<List<MealDate>>(emptyList())
     val history: StateFlow<List<MealDate>> = _history.asStateFlow()
 
+    /** A menu is being fetched (also quietly, behind one that's already on screen). */
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+    private var plansLoading = 0
+
+    /** The user pulled the menu down and the reload is still running. */
+    private val _reloading = MutableStateFlow(false)
+    val reloading: StateFlow<Boolean> = _reloading.asStateFlow()
 
     /**
      * The last canteen or menu fetch failed (offline, server unreachable).
@@ -102,13 +160,32 @@ class MealsAppState(
     private val _occupancyToday = MutableStateFlow<List<CanteenOccupancy>>(emptyList())
     val occupancyToday: StateFlow<List<CanteenOccupancy>> = _occupancyToday.asStateFlow()
 
-    fun refreshHoursAndOccupancy(scope: CoroutineScope) {
-        scope.launch {
-            _canteenHours.value = repository.getCanteenHours().groupBy { it.canteenId }
-        }
-        scope.launch {
-            _occupancy.value = repository.getOccupancyLatest().associateBy { it.canteenId }
-        }
+    fun refreshHoursAndOccupancy(scope: CoroutineScope, force: Boolean = false): List<Job> = listOfNotNull(
+        refresh(scope, OfflineCache.HOURS, ShelfLife.basics, force) {
+            val rows = answer("canteen hours") { repository.fetchCanteenHours() } ?: return@refresh false
+            // Hours for no canteen at all is not a timetable to replace the known one with.
+            if (rows.isNotEmpty()) {
+                _canteenHours.value = rows.groupBy { it.canteenId }
+                cache.write(OfflineCache.HOURS, ListSerializer(CanteenHours.serializer()), rows)
+            }
+            true
+        },
+        refresh(scope, OCCUPANCY, ShelfLife.occupancy, force) {
+            // Empty outside opening hours: that is an answer too.
+            val rows = answer("occupancy") { repository.fetchOccupancyLatest() } ?: return@refresh false
+            _occupancy.value = rows.associateBy { it.canteenId }
+            true
+        },
+    )
+
+    /** The server's answer, or null when there was none (no network, an error): what's known then stays. */
+    private suspend fun <T> answer(what: String, ask: suspend () -> T): T? = try {
+        ask()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        println("Error fetching $what: ${e.message}")
+        null
     }
 
     fun loadOccupancyTodayForSelected(scope: CoroutineScope) {
@@ -145,6 +222,12 @@ class MealsAppState(
         const val PHOTO_TERMS_KEY = "photo_terms_accepted_v1"
         const val HIDDEN_PHOTOS_KEY = "hidden_photos"
         const val MAX_HIDDEN_PHOTOS = 200
+        val RELOAD_SHOWN_AT_LEAST = 600.milliseconds
+        const val OCCUPANCY = "occupancy"
+        const val UPCOMING = "upcoming"
+        /** Plans of other canteens kept from earlier in the session. */
+        const val SEEN_PLANS = 3
+        fun planKey(canteenId: String) = "plan_$canteenId"
     }
 
     /**
@@ -203,11 +286,16 @@ class MealsAppState(
     private val _sidePhotos = MutableStateFlow<Map<String, List<String>>>(emptyMap())
     val sidePhotos: StateFlow<Map<String, List<String>>> = _sidePhotos.asStateFlow()
 
-    private suspend fun loadSidePhotos(plan: Map<LocalDate, List<MealDate>>) {
-        val keys = plan.values.flatMap { MenuStructure.sideAndDessertNames(it) }.map { MenuStructure.sideKey(it) }
-        if (keys.isEmpty()) return
+    /** Loads them for [plan] and returns the plan's share, for the copy on the device. */
+    private suspend fun loadSidePhotos(plan: Map<LocalDate, List<MealDate>>): Map<String, List<String>> {
+        val keys = plan.values.flatMap { MenuStructure.sideAndDessertNames(it) }.mapTo(HashSet()) { MenuStructure.sideKey(it) }
+        if (keys.isEmpty()) return emptyMap()
         val hidden = hiddenPhotos.value
-        _sidePhotos.value = community.sidePhotos(keys).mapValues { (_, paths) -> paths.filterNot { it in hidden } }
+        val loaded = community.sidePhotos(keys).mapValues { (_, paths) -> paths.filterNot { it in hidden } }
+        // A side's pictures go by its name, whichever canteen serves it, so they add
+        // up. Nothing back is also what a failed request looks like: keep what's there.
+        if (loaded.isNotEmpty()) _sidePhotos.value = _sidePhotos.value - keys + loaded
+        return _sidePhotos.value.filterKeys { it in keys }
     }
 
     /** Whether this install accepted the photo rules (shown before the first upload). */
@@ -273,31 +361,94 @@ class MealsAppState(
         _upcomingAcrossCanteens.value = _upcomingAcrossCanteens.value.mapValues { it.value.patched() }
     }
 
-    fun loadCanteens(scope: CoroutineScope) {
-        scope.launch {
-            // Pull all canteens, then drop ones the static metadata doesn't
-            // recognise (e.g. cafés synced via mensa-hours-sync that we don't
-            // surface in the picker). This keeps Nordmensa-style ghosts off
-            // the screen if the row lingers in DB.
-            val fetched = try {
-                repository.fetchCanteens()
-            } catch (e: Throwable) {
-                println("Error fetching canteens: ${e.message}")
-                _loadFailed.value = true
-                return@launch
+    // ─── loading: the device's copy first, the server for what has got old ───
+
+    private var startJob: Job? = null
+    private var restored = false
+
+    /**
+     * Start-up and every return to the app: what the device kept from the last
+     * run goes up first, then whatever has passed its [ShelfLife] is fetched
+     * again. [force] fetches all of it, whatever its age.
+     */
+    fun loadCanteens(scope: CoroutineScope, force: Boolean = false): Job {
+        startJob?.takeIf { it.isActive && !force }?.let { return it }
+        return scope.launch {
+            restoreFromDevice()
+            val requests = mutableListOf<Job?>()
+            requests += refreshHoursAndOccupancy(this, force)
+            // A canteen from the last run: its menu doesn't wait for the canteen list.
+            if (_selectedCanteen.value != null) {
+                requests += loadMealsForSelected(this, force)
+                requests += loadPricesForSelected(this, force)
             }
-            val list = fetched.filter { CanteenStaticData.matchFor(it.name) != null }
-            _canteens.value = list
-            if (_selectedCanteen.value == null) {
-                val rememberedSlug = settings.getStringOrNull("selected_canteen_slug")
-                val match = list.firstOrNull {
-                    rememberedSlug != null && CanteenStaticData.matchFor(it.name)?.slug == rememberedSlug
-                } ?: list.firstOrNull { CanteenStaticData.matchFor(it.name)?.slug == "zentral" }
-                  ?: list.firstOrNull()
-                if (match != null) selectCanteen(scope, match)
+            refresh(this, OfflineCache.CANTEENS, ShelfLife.basics, force) {
+                val fetched = try {
+                    repository.fetchCanteens()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    println("Error fetching canteens: ${e.message}")
+                    // Without a list from an earlier run there is nothing to show.
+                    if (_canteens.value.isEmpty()) _loadFailed.value = true
+                    return@refresh false
+                }
+                // Drop the ones the static metadata doesn't recognise (e.g. cafés
+                // synced via mensa-hours-sync that we don't surface in the picker).
+                // This keeps Nordmensa-style ghosts off the screen if the row lingers in DB.
+                val list = fetched.filter { CanteenStaticData.matchFor(it.name) != null }
+                _canteens.value = list
+                cache.write(OfflineCache.CANTEENS, ListSerializer(Canteen.serializer()), list)
+                true
+            }?.join()
+            // First start, or the selected canteen is gone from the list.
+            val list = _canteens.value
+            if (list.isNotEmpty() && list.none { it.id == _selectedCanteen.value?.id }) {
+                pickCanteen(list)?.let { selectCanteen(this, it) }
+            }
+            // Done when the answers are in, also those someone else had asked for before.
+            requests.filterNotNull().joinAll()
+        }.also { startJob = it }
+    }
+
+    /** The canteen picked last, else Zentralmensa, else the first one. */
+    private fun pickCanteen(list: List<Canteen>): Canteen? {
+        val rememberedSlug = settings.getStringOrNull("selected_canteen_slug")
+        return list.firstOrNull {
+            rememberedSlug != null && CanteenStaticData.matchFor(it.name)?.slug == rememberedSlug
+        } ?: list.firstOrNull { CanteenStaticData.matchFor(it.name)?.slug == "zentral" }
+            ?: list.firstOrNull()
+    }
+
+    /** Once per start: canteens, opening hours and the last menu as the device kept them. */
+    private suspend fun restoreFromDevice() {
+        if (restored) return
+        restored = true
+        cache.read(OfflineCache.CANTEENS, ListSerializer(Canteen.serializer()))?.let { saved ->
+            if (_canteens.value.isEmpty() && saved.value.isNotEmpty()) {
+                _canteens.value = saved.value
+                fetchedAt[OfflineCache.CANTEENS] = saved.at
             }
         }
-        refreshHoursAndOccupancy(scope)
+        cache.read(OfflineCache.HOURS, ListSerializer(CanteenHours.serializer()))?.let { saved ->
+            if (_canteenHours.value.isEmpty() && saved.value.isNotEmpty()) {
+                _canteenHours.value = saved.value.groupBy { it.canteenId }
+                fetchedAt[OfflineCache.HOURS] = saved.at
+            }
+        }
+        val canteen = _selectedCanteen.value
+            ?: pickCanteen(_canteens.value)?.also { _selectedCanteen.value = it }
+            ?: return
+        val saved = cache.read(OfflineCache.PLAN, SavedPlan.serializer())?.takeIf { it.value.canteenId == canteen.id } ?: return
+        val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+        val plan = planFromSaved(saved.value.rows, today).mapValues { it.value.withoutHiddenPhotos() }
+        // Still that canteen, and nothing newer has come in meanwhile.
+        if (plan.isEmpty() || _selectedCanteen.value?.id != canteen.id || mealsCanteenId != null) return
+        _mealsByDate.value = plan
+        mealsCanteenId = canteen.id
+        val hidden = hiddenPhotos.value
+        _sidePhotos.value = saved.value.sidePhotos.mapValues { (_, paths) -> paths.filterNot { it in hidden } } + _sidePhotos.value
+        fetchedAt[planKey(canteen.id)] = saved.at
     }
 
     fun selectCanteen(scope: CoroutineScope, canteen: Canteen) {
@@ -309,50 +460,143 @@ class MealsAppState(
         loadPricesForSelected(scope)
     }
 
-    fun loadMealsForSelected(scope: CoroutineScope) {
-        val canteen = _selectedCanteen.value ?: return
-        scope.launch {
+    /** Plans of the canteens looked at this session, newest last, so switching back is instant. */
+    private val seenPlans = LinkedHashMap<String, Map<LocalDate, List<MealDate>>>()
+
+    private fun rememberPlan(canteenId: String, plan: Map<LocalDate, List<MealDate>>) {
+        seenPlans.remove(canteenId)
+        seenPlans[canteenId] = plan
+        while (seenPlans.size > SEEN_PLANS) seenPlans.remove(seenPlans.keys.first())
+    }
+
+    /**
+     * Another canteen's plan is on screen: keep it for later and put up the
+     * selected one's from earlier this session. Nothing rather than the wrong
+     * canteen's menu when it hasn't been seen yet.
+     */
+    private fun showRememberedPlan(canteen: Canteen) {
+        mealsCanteenId?.let { shown -> if (_mealsByDate.value.isNotEmpty()) rememberPlan(shown, _mealsByDate.value) }
+        val plan = seenPlans[canteen.id]?.mapValues { it.value.withoutHiddenPhotos() }
+        _mealsByDate.value = plan.orEmpty()
+        mealsCanteenId = canteen.id.takeIf { plan != null }
+        _loadFailed.value = false
+    }
+
+    /**
+     * The selected canteen's menu: what's known of it at once, then from the
+     * server when that is older than its shelf life (minutes while lunch is
+     * served, see [ShelfLife.plan]) or [force]d.
+     */
+    fun loadMealsForSelected(scope: CoroutineScope, force: Boolean = false): Job? {
+        val canteen = _selectedCanteen.value ?: return null
+        if (mealsCanteenId != canteen.id) showRememberedPlan(canteen)
+        val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+        return refresh(scope, planKey(canteen.id), ShelfLife.plan(now), force) {
+            plansLoading++
             _refreshing.value = true
-            try {
-                val plan = repository.fetchMealsForCanteen(canteen.id, pastDays = FEED_PAST_DAYS)
+            val plan = try {
+                val fetched = repository.fetchMealsForCanteen(canteen.id, pastDays = FEED_PAST_DAYS)
                     .mapValues { it.value.withoutHiddenPhotos() }
-                _mealsByDate.value = plan
-                mealsCanteenId = canteen.id
-                _loadFailed.value = false
-                launch { loadSidePhotos(plan) }
+                // The user may have moved on to another canteen while this one loaded.
+                if (_selectedCanteen.value?.id == canteen.id) {
+                    _mealsByDate.value = fetched
+                    mealsCanteenId = canteen.id
+                    _loadFailed.value = false
+                } else {
+                    rememberPlan(canteen.id, fetched)
+                }
+                fetched
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 println("Error fetching meals for canteen ${canteen.id}: ${e.message}")
-                // Keep what's on screen if it's this canteen's plan; never show
-                // another canteen's menu under the new name.
-                if (mealsCanteenId != canteen.id) {
-                    _mealsByDate.value = emptyMap()
-                    mealsCanteenId = null
-                }
-                _loadFailed.value = true
+                // What's on screen stays: this canteen's last known plan, or nothing.
+                if (_selectedCanteen.value?.id == canteen.id) _loadFailed.value = true
+                null
             } finally {
-                _refreshing.value = false
+                if (--plansLoading == 0) _refreshing.value = false
             }
+            if (plan == null) return@refresh false
+            val sidePhotos = loadSidePhotos(plan)
+            // The copy for the next start is the menu of the canteen picked last.
+            if (_selectedCanteen.value?.id == canteen.id) {
+                cache.write(OfflineCache.PLAN, SavedPlan.serializer(), SavedPlan(canteen.id, plan.values.flatten(), sidePhotos))
+            }
+            true
         }
     }
 
-    fun loadPricesForSelected(scope: CoroutineScope) {
-        val canteen = _selectedCanteen.value ?: return
-        scope.launch {
-            _canteenPrices.value = repository.getCanteenPrices(canteen.id)
+    /** Price lists by canteen, as loaded or read back this session. */
+    private val seenPrices = mutableMapOf<String, List<CanteenPrice>>()
+
+    private fun showPrices(canteen: Canteen, prices: List<CanteenPrice>) {
+        seenPrices[canteen.id] = prices
+        if (_selectedCanteen.value?.id == canteen.id) _canteenPrices.value = prices
+    }
+
+    fun loadPricesForSelected(scope: CoroutineScope, force: Boolean = false): Job? {
+        val canteen = _selectedCanteen.value ?: return null
+        // Never another canteen's price list under this one's dishes.
+        _canteenPrices.value = seenPrices[canteen.id].orEmpty()
+        val key = OfflineCache.prices(canteen.id)
+        return refresh(scope, key, ShelfLife.basics, force) {
+            if (canteen.id !in seenPrices) {
+                cache.read(key, ListSerializer(CanteenPrice.serializer()))?.let { saved ->
+                    showPrices(canteen, saved.value)
+                    fetchedAt[key] = saved.at
+                    if (!force && isFresh(key, ShelfLife.basics)) return@refresh false
+                }
+            }
+            // No list is an answer too: the dishes carry their own prices.
+            val prices = answer("prices") { repository.fetchCanteenPrices(canteen.id) } ?: return@refresh false
+            showPrices(canteen, prices)
+            cache.write(key, ListSerializer(CanteenPrice.serializer()), prices)
+            true
         }
     }
+
+    /** Whose past servings [history] holds, and how many days back. */
+    private var historyOf: Pair<String, Int>? = null
 
     fun loadHistoryForSelected(scope: CoroutineScope, sinceDays: Int = 90) {
         val canteen = _selectedCanteen.value ?: return
-        scope.launch {
-            _history.value = repository.getMealsHistory(canteen.id, sinceDays).withoutHiddenPhotos()
+        val wanted = canteen.id to sinceDays
+        val key = "history_${canteen.id}_$sinceDays"
+        if (historyOf != wanted) {
+            // Another canteen's servings say nothing about this one's dishes.
+            if (historyOf?.first != canteen.id) _history.value = emptyList()
+            fetchedAt.remove(key)
+        }
+        // Every dish's page asks for this; inside its shelf life the loaded one does.
+        refresh(scope, key, ShelfLife.history) {
+            val rows = answer("history") { repository.fetchMealsHistory(canteen.id, sinceDays) } ?: return@refresh false
+            if (_selectedCanteen.value?.id != canteen.id) return@refresh false
+            _history.value = rows.withoutHiddenPhotos()
+            historyOf = wanted
+            true
         }
     }
 
+    /** The offline screen's button: everything again, whatever its age. */
     fun refreshAll(scope: CoroutineScope) {
-        loadCanteens(scope)
-        loadMealsForSelected(scope)
-        loadPricesForSelected(scope)
+        loadCanteens(scope, force = true)
+    }
+
+    /** Pulling the menu down: as [refreshAll], with [reloading] on until the answers are in. */
+    fun reload(scope: CoroutineScope) {
+        if (_reloading.value) return
+        _reloading.value = true
+        scope.launch {
+            try {
+                val started = Clock.System.now()
+                loadCanteens(this, force = true).join()
+                // An answer that is there at once (no network) still gets the
+                // indicator a moment on screen, so the pull visibly did something.
+                delay(RELOAD_SHOWN_AT_LEAST - (Clock.System.now() - started))
+            } finally {
+                _reloading.value = false
+            }
+        }
     }
 
     // ─── canteen status (DB hours first, fall back to CanteenStaticData) ───
@@ -511,7 +755,8 @@ class MealsAppState(
      * cross-canteen scan.
      */
     fun loadUpcomingAcrossCanteens(scope: CoroutineScope) {
-        scope.launch {
+        // Every canteen's plan: asked for by three screens, fetched once per shelf life.
+        refresh(scope, UPCOMING, ShelfLife.plan) {
             val list = canteens.value.ifEmpty { repository.getCanteens().also { _canteens.value = it } }
             val combined = mutableMapOf<Pair<Canteen, LocalDate>, List<MealDate>>()
             for (canteen in list) {
@@ -520,7 +765,10 @@ class MealsAppState(
                     combined[canteen to date] = meals
                 }
             }
+            // Nothing at all is what being offline looks like: keep what's there.
+            if (combined.isEmpty()) return@refresh false
             _upcomingAcrossCanteens.value = combined.mapValues { it.value.withoutHiddenPhotos() }
+            true
         }
     }
 }

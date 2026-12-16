@@ -10,9 +10,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
@@ -54,8 +57,9 @@ import com.lkaesberg.mensaapp.ui.MonoNumericStyle
 
 /**
  * Compact horizontal meal card used by the daily feed.
- * 76×76 image left; right of it the counter and price, the dish, one line with
- * what comes with it, then diet pips, rating and the favourite star.
+ * 76×76 image left and, exactly as tall, the text right of it: diet symbol,
+ * counter, rating and price; the dish; and one line with what comes with it,
+ * ending in the favourite star.
  *
  * @param favoriteHint optional inline note like "Favorit · auch Do" rendered
  *                     in an amber chip below the meta row when [isFavorite].
@@ -118,31 +122,73 @@ fun MealCard(
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Plate(meal = mealDate.meals, size = 76.dp, radius = 12.dp)
-        Column(modifier = Modifier.weight(1f)) {
+        Plate(meal = mealDate.meals, size = PlateSize, radius = 12.dp)
+        // As tall as the picture: kind, counter, rating and price on top, the
+        // name under it, and on the bottom line what comes with the dish, with
+        // the favourite star at its end. (Larger system fonts make it grow.)
+        Column(modifier = Modifier.weight(1f).heightIn(min = PlateSize)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Eyebrow(
-                    text = MenuStructure.displayCategory(mealDate.category),
-                    modifier = Modifier.weight(1f),
-                )
+                // What kind of dish it is leads the card, next to the counter's name.
+                mealDate.meals?.icons.orEmpty().forEach { kind ->
+                    DietPip(kind = kind, size = 16.dp)
+                    Spacer(Modifier.width(4.dp))
+                }
+                Row(
+                    modifier = Modifier.weight(1f).padding(start = 2.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Eyebrow(
+                        text = MenuStructure.displayCategory(mealDate.category),
+                        modifier = Modifier.weight(1f, fill = false),
+                        maxLines = 1,
+                        lineHeight = 16.sp,
+                    )
+                    val rating = mealDate.meals?.shownRating()?.average
+                    if (rating != null) {
+                        Spacer(Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.Filled.Star,
+                            contentDescription = null,
+                            tint = palette.amber,
+                            modifier = Modifier.size(12.dp),
+                        )
+                        Spacer(Modifier.width(2.dp))
+                        Text(
+                            text = formatRating(rating),
+                            color = palette.sub,
+                            fontSize = 11.sp,
+                            lineHeight = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            style = MonoNumericStyle,
+                            maxLines = 1,
+                        )
+                    }
+                }
                 if (takenOff) {
-                    Text(text = s.takenOff, color = palette.sub, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = s.takenOff,
+                        color = palette.sub,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
                 } else if (priceText != null) {
                     Text(
                         text = priceText,
                         color = palette.forestDark,
                         fontSize = 14.sp,
+                        lineHeight = 16.sp,
                         style = MonoNumericStyle,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                     )
                 }
             }
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = titleText,
                 color = palette.ink,
@@ -152,101 +198,83 @@ fun MealCard(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (sidesLine.isNotEmpty()) {
-                Spacer(Modifier.height(3.dp))
-                // A favourite side keeps its star, in the line instead of a chip of its own.
-                val line = buildAnnotatedString {
-                    sidesLine.forEachIndexed { i, (name, _, favorite) ->
-                        if (i > 0) append(" · ")
-                        if (favorite) {
-                            appendInlineContent(FAVORITE_SIDE_STAR, "★")
-                            withStyle(SpanStyle(color = palette.amberDark, fontWeight = FontWeight.SemiBold)) {
-                                append(" ")
-                                append(name)
-                            }
-                        } else {
-                            append(name)
-                        }
-                    }
-                }
-                Text(
-                    text = line,
-                    color = palette.sub,
-                    fontSize = 12.5.sp,
-                    lineHeight = 16.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    // An icon, not a "★" character: not every platform's font has that glyph.
-                    inlineContent = mapOf(
-                        FAVORITE_SIDE_STAR to InlineTextContent(
-                            Placeholder(12.sp, 12.sp, PlaceholderVerticalAlign.TextCenter),
-                        ) {
-                            Icon(Icons.Filled.Star, contentDescription = null, tint = palette.amber)
-                        },
-                    ),
-                )
-            }
             // Buffet counters (Beats&Bites) list several "<dish> auf <base>" pairs.
             val moreAtCounter = mealDate.meals?.alternativesFor(locale).orEmpty().size
-            if (moreAtCounter > 0) {
-                Spacer(Modifier.height(3.dp))
+            val moreLine: @Composable () -> Unit = {
                 Text(
                     text = s.moreAtCounter(moreAtCounter),
                     color = palette.forest,
                     fontSize = 11.sp,
+                    lineHeight = 16.sp,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.height(4.dp))
+            // With sides as well, it gets a line of its own above them.
+            if (moreAtCounter > 0 && sidesLine.isNotEmpty()) {
+                Spacer(Modifier.height(2.dp))
+                moreLine()
+            }
+            Spacer(Modifier.height(2.dp))
+            // A one-line name leaves room: the bottom line stays level with the picture's edge.
+            Spacer(Modifier.weight(1f))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    mealDate.meals?.icons.orEmpty().forEach { kind ->
-                        DietPip(kind = kind, size = 18.dp)
-                    }
-                }
-                val rating = mealDate.meals?.shownRating()?.average
-                if (rating != null) {
-                    Spacer(Modifier.width(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Icon(
-                            imageVector = Icons.Filled.Star,
-                            contentDescription = null,
-                            tint = palette.amber,
-                            modifier = Modifier.size(14.dp),
-                        )
+                Box(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    if (sidesLine.isNotEmpty()) {
+                        // A favourite side keeps its star, in the line instead of a chip of its own.
+                        val line = buildAnnotatedString {
+                            sidesLine.forEachIndexed { i, (name, _, favorite) ->
+                                if (i > 0) append(" · ")
+                                if (favorite) {
+                                    appendInlineContent(FAVORITE_SIDE_STAR, "★")
+                                    withStyle(SpanStyle(color = palette.amberDark, fontWeight = FontWeight.SemiBold)) {
+                                        append(" ")
+                                        append(name)
+                                    }
+                                } else {
+                                    append(name)
+                                }
+                            }
+                        }
                         Text(
-                            text = formatRating(rating),
+                            text = line,
                             color = palette.sub,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            style = MonoNumericStyle,
+                            fontSize = 12.5.sp,
+                            lineHeight = 16.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            // An icon, not a "★" character: not every platform's font has that glyph.
+                            inlineContent = mapOf(
+                                FAVORITE_SIDE_STAR to InlineTextContent(
+                                    Placeholder(12.sp, 12.sp, PlaceholderVerticalAlign.TextCenter),
+                                ) {
+                                    Icon(Icons.Filled.Star, contentDescription = null, tint = palette.amber)
+                                },
+                            ),
                         )
+                    } else if (moreAtCounter > 0) {
+                        moreLine()
                     }
                 }
-                Spacer(Modifier.weight(1f))
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { onFavoriteToggle() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (isFavorite) {
+                // The star takes a small slot in the line; the area to hit is larger than it.
+                Box(modifier = Modifier.size(FavoriteSlot), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .wrapContentSize(unbounded = true)
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .clickable { onFavoriteToggle() },
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
-                            imageVector = Icons.Filled.Star,
-                            contentDescription = s.unfavorite,
-                            tint = palette.amber,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Outlined.StarOutline,
-                            contentDescription = s.favorite,
-                            tint = palette.sub,
-                            modifier = Modifier.size(20.dp),
+                            imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                            contentDescription = if (isFavorite) s.unfavorite else s.favorite,
+                            tint = if (isFavorite) palette.amber else palette.sub,
+                            modifier = Modifier.size(FavoriteSlot),
                         )
                     }
                 }
@@ -280,6 +308,12 @@ fun MealCard(
 }
 
 private const val FAVORITE_SIDE_STAR = "favorite-side-star"
+
+/** The dish's picture; the text beside it fills exactly this height. */
+private val PlateSize = 76.dp
+
+/** The favourite star's place at the end of the bottom line. */
+private val FavoriteSlot = 18.dp
 
 // "4,2" / "4,3" — one decimal, comma separator (matches German conventions
 // and the price text style). Inputs above 5 (impossible per spec) are

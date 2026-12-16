@@ -23,8 +23,11 @@
             android:roundIcon="@mipmap/ic_launcher_round"
             android:supportsRtl="true"
             android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <!-- Portrait only: the menu is a list laid out for an upright phone.
+             (Android 16 and later ignore this on tablets and other large screens.) -->
         <activity
                 android:exported="true"
+                android:screenOrientation="portrait"
                 android:name=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

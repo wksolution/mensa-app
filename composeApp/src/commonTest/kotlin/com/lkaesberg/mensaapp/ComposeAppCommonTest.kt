@@ -7,6 +7,7 @@ import com.lkaesberg.mensaapp.data.MealEnrichment
 import com.lkaesberg.mensaapp.data.PriceResolver
 import com.lkaesberg.mensaapp.i18n.titleFor
 import com.lkaesberg.mensaapp.i18n.sidesFor
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -176,6 +177,62 @@ class ComposeAppCommonTest {
         assertEquals(MealPeriod.Afternoon, defaultPeriod(isToday = true, now = LocalTime(17, 0)))
         // Another day always opens on lunch, whatever the time.
         assertEquals(MealPeriod.Lunch, defaultPeriod(isToday = false, now = LocalTime(17, 0)))
+    }
+
+    @Test
+    fun feedDays_leaveOutDaysWithoutAPlan() {
+        val today = LocalDate(2026, 12, 16) // Wednesday
+        val plan = listOf("2026-12-11", "2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21")
+            .map(LocalDate::parse).toSet()
+        // No Saturday, no Sunday; the days before the first one stay out too.
+        assertEquals(
+            listOf("2026-12-14", "2026-12-15", "2026-12-16", "2026-12-17", "2026-12-18", "2026-12-21"),
+            feedDays(today, plan, first = LocalDate(2026, 12, 12)).map { it.toString() },
+        )
+    }
+
+    @Test
+    fun feedDays_keepTodayEvenWithoutAPlan() {
+        val sunday = LocalDate(2026, 12, 20)
+        val plan = setOf(LocalDate(2026, 12, 18), LocalDate(2026, 12, 21))
+        assertEquals(
+            listOf("2026-12-18", "2026-12-20", "2026-12-21"),
+            feedDays(sunday, plan, first = LocalDate(2026, 12, 6)).map { it.toString() },
+        )
+    }
+
+    @Test
+    fun feedDays_standInUntilThePlanIsThere() {
+        val today = LocalDate(2026, 12, 30)
+        assertEquals(
+            listOf("2026-12-30", "2026-12-31", "2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04"),
+            feedDays(today, emptySet(), first = LocalDate(2026, 12, 16)).map { it.toString() },
+        )
+    }
+
+    @Test
+    fun indexAtOrAfter_keepsTheDayOrMovesOnToTheNext() {
+        val days = listOf("2026-12-17", "2026-12-18", "2026-12-21").map(LocalDate::parse)
+        assertEquals(1, indexAtOrAfter(days, LocalDate(2026, 12, 18)))
+        // Saturday isn't in the list: Monday is next.
+        assertEquals(2, indexAtOrAfter(days, LocalDate(2026, 12, 19)))
+        assertEquals(0, indexAtOrAfter(days, LocalDate(2026, 12, 1)))
+        // Nothing after it: the last day.
+        assertEquals(2, indexAtOrAfter(days, LocalDate(2026, 12, 24)))
+        assertEquals(0, indexAtOrAfter(emptyList(), LocalDate(2026, 12, 24)))
+    }
+
+    @Test
+    fun theStripNamesTheMonthAfterAClosedStretch() {
+        // Christmas break: the Saturday before, then a Monday in January.
+        assertTrue(monthNeedsSaying(LocalDate(2026, 12, 19), LocalDate(2027, 1, 11)))
+        // An ordinary weekend over the turn of the month reads fine as it is.
+        assertFalse(monthNeedsSaying(LocalDate(2026, 10, 30), LocalDate(2026, 11, 2)))
+        // A closed week inside one month: the numbers still go up.
+        assertFalse(monthNeedsSaying(LocalDate(2026, 12, 4), LocalDate(2026, 12, 14)))
+        // The same month a year on is another month.
+        assertTrue(monthNeedsSaying(LocalDate(2026, 12, 19), LocalDate(2027, 12, 1)))
+        assertFalse(monthNeedsSaying(null, LocalDate(2027, 1, 11)))
     }
 
     // ─── 2026-05-05 API migration: per-dish prices, locale-aware text ───

@@ -39,16 +39,28 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,10 +75,14 @@ import com.lkaesberg.mensaapp.FEED_PAST_DAYS
 import com.lkaesberg.mensaapp.MealDate
 import com.lkaesberg.mensaapp.MealPeriod
 import com.lkaesberg.mensaapp.MealsAppState
+import com.lkaesberg.mensaapp.ShelfLife
 import com.lkaesberg.mensaapp.containsFavorite
 import com.lkaesberg.mensaapp.defaultPeriod
+import com.lkaesberg.mensaapp.feedDays
+import com.lkaesberg.mensaapp.indexAtOrAfter
 import com.lkaesberg.mensaapp.normalizeFavoriteKey
 import com.lkaesberg.mensaapp.mealMatchesDietaryFilters
+import com.lkaesberg.mensaapp.monthNeedsSaying
 import com.lkaesberg.mensaapp.periodHours
 import com.lkaesberg.mensaapp.separateMealsByPeriod
 import com.lkaesberg.mensaapp.shouldHideAfternoonMealsForCanteenOnDate
@@ -81,6 +97,10 @@ import com.lkaesberg.mensaapp.ui.components.CounterCard
 import com.lkaesberg.mensaapp.ui.components.DateChip
 import com.lkaesberg.mensaapp.ui.components.EmptyState
 import com.lkaesberg.mensaapp.ui.components.FilterChipsRow
+import com.lkaesberg.mensaapp.ui.components.HeaderFold
+import com.lkaesberg.mensaapp.ui.components.PullToReload
+import com.lkaesberg.mensaapp.ui.components.foldsAway
+import com.lkaesberg.mensaapp.ui.components.rememberFoldOnScroll
 import com.lkaesberg.mensaapp.ui.components.MealCard
 import com.lkaesberg.mensaapp.ui.components.MenuSectionHeader
 import com.lkaesberg.mensaapp.ui.components.SideGroupCard
@@ -131,36 +151,61 @@ fun FeedScreen(
     // Same set the repository sorted by; recomputed here to draw the section headers.
     val staples = remember(mealsByDate) { MenuStructure.staples(mealsByDate.values.flatten()) }
 
-    LaunchedEffect(Unit) { state.loadCanteens(scope) }
+    // On this screen while it can be seen (also unfocused, as a browser tab
+    // beside another window): fetch what has got old (nothing at all inside
+    // its shelf life), on arriving and then every few minutes, so a menu left
+    // open keeps up with the kitchen.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                state.loadCanteens(scope)
+                delay(ShelfLife.check)
+            }
+        }
+    }
+    val reloading by state.reloading.collectAsState()
 
     val tz = remember { TimeZone.currentSystemDefault() }
     val today = remember(Clock.System.todayIn(tz)) { Clock.System.todayIn(tz) }
-    // The six days the date strip opens on: today and the five after it.
-    // Includes weekends — the menu API serves Saturday plans for some
-    // mensas, and excluding them (the old Mon–Fri behaviour) hid the
-    // weekend slots entirely.
-    val nextSix = remember(today) {
-        (0 until VISIBLE_DAYS).map { today.plus(it, DateTimeUnit.DAY) }
-    }
-    // Every day the feed can show: two weeks back to look something up, then
-    // on to the last day the plan covers (the long-mode scrape pulls ~30 days
-    // ahead). Consecutive days, so the date strip and the pager walk the same
-    // ones and a swipe always lands on the next chip.
+    // Every day the feed can show: the days with a plan from two weeks back
+    // (to look something up) to the last one the plan covers, and today. A day
+    // without a plan — a Sunday, a holiday — isn't one of them, so the date
+    // strip and a swipe go straight to the next day something is served.
     val firstDate = remember(today) { today.minus(FEED_PAST_DAYS, DateTimeUnit.DAY) }
-    val datesWithData: Set<LocalDate> = remember(mealsByDate.keys, firstDate) {
-        mealsByDate.keys.filter { it >= firstDate }.toSet()
+    val datesWithData: Set<LocalDate> = remember(mealsByDate, firstDate) {
+        mealsByDate.filter { (day, meals) -> day >= firstDate && meals.isNotEmpty() }.keys
     }
-    val allDates: List<LocalDate> = remember(firstDate, nextSix, datesWithData) {
-        val last = maxOf(nextSix.last(), datesWithData.maxOrNull() ?: nextSix.last())
-        generateSequence(firstDate) { it.plus(1, DateTimeUnit.DAY) }.takeWhile { it <= last }.toList()
+    val allDates: List<LocalDate> = remember(today, datesWithData, firstDate) {
+        feedDays(today, datesWithData, firstDate, placeholderDays = VISIBLE_DAYS)
     }
-    val initialPage = remember(allDates, today) {
-        allDates.indexOf(today).coerceAtLeast(0)
+    val todayIndex = allDates.indexOf(today).coerceAtLeast(0)
+    // The six days the date strip opens on: today and the next five with a plan.
+    val openingDays = remember(allDates, todayIndex) { allDates.drop(todayIndex).take(VISIBLE_DAYS) }
+    // The day in view outlives the list changing under it (the plan arriving,
+    // a day dropping out, midnight): pages are numbered, the day is what counts.
+    val dayInView = rememberSaveable(
+        saver = Saver<DayInView, String>(save = { it.day.toString() }, restore = { DayInView(LocalDate.parse(it)) }),
+    ) { DayInView(today) }
+    val pagerState = key(allDates) {
+        rememberPagerState(initialPage = indexAtOrAfter(allDates, dayInView.day)) { allDates.size }
     }
-    val pagerState = rememberPagerState(initialPage = initialPage) { allDates.size }
     val selectedDate = allDates.getOrElse(pagerState.currentPage) { today }
-    // The date strip opens on today and the five days after it.
-    val stripState = rememberLazyListState(initialFirstVisibleItemIndex = initialPage)
+    SideEffect { dayInView.day = selectedDate }
+    // The date strip opens on today and the five days after it. Like the pager it
+    // is set up anew when the list of days changes, at the day it showed first:
+    // a position kept by number would point at another day (the menu arriving
+    // from the device's copy turned "today, first of six" into the first of
+    // two weeks ago).
+    val stripFirstDay = remember { mutableStateOf<LocalDate?>(null) }
+    val stripState = key(allDates) {
+        rememberLazyListState(
+            initialFirstVisibleItemIndex = stripFirstDay.value?.let { allDates.indexOf(it) }?.takeIf { it >= 0 } ?: todayIndex,
+        )
+    }
+    LaunchedEffect(stripState) {
+        snapshotFlow { stripState.firstVisibleItemIndex }.collect { stripFirstDay.value = allDates.getOrNull(it) }
+    }
     val selectedChipInView by remember(stripState, pagerState) {
         derivedStateOf {
             val first = stripState.firstVisibleItemIndex
@@ -173,21 +218,31 @@ fun FeedScreen(
     }
     val isCanteenPastClosing = selectedCanteen?.let { state.pastClosingTime(it) } ?: false
 
-    // Once per session per canteen: if the canteen is already closed for today,
-    // jump to tomorrow so the default view is the upcoming day. The user can
-    // still swipe / tap back to today.
+    // Once per session per canteen: if today is over (the canteen has closed)
+    // or has nothing on the plan, open on the next day something is served.
+    // The user can still swipe / tap back to today.
     var autoBumpedForCanteen by rememberSaveable { mutableStateOf<String?>(null) }
-    LaunchedEffect(selectedCanteen?.id, isCanteenPastClosing) {
+    val planLoaded = mealsByDate.isNotEmpty() && !refreshing
+    val todayEmpty = planLoaded && mealsByDate[today].isNullOrEmpty()
+    LaunchedEffect(selectedCanteen?.id, isCanteenPastClosing, planLoaded, todayEmpty, pagerState) {
         val canteenId = selectedCanteen?.id ?: return@LaunchedEffect
         if (autoBumpedForCanteen == canteenId) return@LaunchedEffect
+        if (!isCanteenPastClosing && !todayEmpty) {
+            // Nothing to skip. Settled once the plan is there; until then today may still turn out empty.
+            if (planLoaded) autoBumpedForCanteen = canteenId
+            return@LaunchedEffect
+        }
         autoBumpedForCanteen = canteenId
-        if (isCanteenPastClosing && pagerState.currentPage == allDates.indexOf(today)) {
-            val tomorrow = today.plus(1, DateTimeUnit.DAY)
-            val tomorrowEpoch = tomorrow.toEpochDays()
-            val targetIdx = allDates.indexOfFirst { it.toEpochDays() >= tomorrowEpoch }
-            if (targetIdx >= 0) pagerState.scrollToPage(targetIdx)
+        if (selectedDate == today) {
+            val next = allDates.indexOfFirst { it > today }
+            if (next >= 0) pagerState.scrollToPage(next)
         }
     }
+
+    // Scrolling down a day's list folds everything but the date strip away.
+    val fold = remember { HeaderFold() }
+    // Another day starts with the header out.
+    LaunchedEffect(pagerState.currentPage) { fold.unfold() }
 
     Column(
         modifier = Modifier
@@ -195,6 +250,7 @@ fun FeedScreen(
             .background(palette.paper)
     ) {
         var showDatePicker by remember { mutableStateOf(false) }
+        Column(modifier = Modifier.foldsAway(folded = { fold.topFolded }, onHeight = { fold.topHeight = it })) {
         TopBar(
             canteenName = selectedCanteen?.name ?: "—",
             onMenuClick = onOpenMenu,
@@ -210,6 +266,7 @@ fun FeedScreen(
             // Dishes only — side and dessert counters aren't separate meals.
             mealCount = mealsByDate[selectedDate]?.count { !MenuStructure.isCounter(it) } ?: 0,
         )
+        }
         Spacer(Modifier.height(8.dp))
         DateStrip(
             state = stripState,
@@ -225,16 +282,18 @@ fun FeedScreen(
             },
         )
         // The strip says "Heute" and the weekdays itself. Further away (an
-        // earlier day, one picked in the calendar) or with the selected day
-        // scrolled out of the strip, the full date tells where you are.
-        AnimatedVisibility(visible = selectedDate !in nextSix || !selectedChipInView) {
+        // earlier day, one picked in the calendar, the first day after a
+        // closed stretch) or with the selected day scrolled out of the strip,
+        // the full date tells where you are.
+        val beyondAWeek = selectedDate > today.plus(VISIBLE_DAYS, DateTimeUnit.DAY)
+        AnimatedVisibility(visible = selectedDate !in openingDays || beyondAWeek || !selectedChipInView) {
             SelectedDateHeader(
                 date = selectedDate,
                 today = today,
                 modifier = Modifier.padding(top = 6.dp),
                 // The strip follows the pager back to its usual six days.
                 onToday = if (selectedDate == today) null else {
-                    { scope.launch { pagerState.animateScrollToPage(allDates.indexOf(today).coerceAtLeast(0)) } }
+                    { scope.launch { pagerState.animateScrollToPage(todayIndex) } }
                 },
             )
         }
@@ -268,6 +327,8 @@ fun FeedScreen(
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize(),
+            // By day, so what a page remembers (its scroll position) stays with its day.
+            key = { allDates.getOrNull(it)?.toString() ?: it },
         ) { pageIdx ->
             val pageDate = allDates.getOrElse(pageIdx) { today }
             val isBeforeOpening = selectedCanteen?.let { state.beforeOpeningToday(it) } ?: false
@@ -331,6 +392,13 @@ fun FeedScreen(
                 openClose?.let { (open, close) -> periodHours(period, open, close, hasAfternoon) }
 
             Column(modifier = Modifier.fillMaxSize()) {
+                Column(
+                    modifier = Modifier.foldsAway(
+                        folded = { fold.pageFolded },
+                        // The page in view says how much there is to fold.
+                        onHeight = { if (pageIdx == pagerState.currentPage) fold.pageHeight = it },
+                    ),
+                ) {
                 if (twoServices) {
                     val servingNow = pageDate == today && (selectedCanteen?.let { state.openNow(it) } ?: false)
                     val periods = listOf(
@@ -347,7 +415,10 @@ fun FeedScreen(
                             PeriodOption(name = name, detail = listOfNotNull(hours, tail).joinToString(" · "), runningNow = running)
                         },
                         selected = periods.indexOfFirst { it.first == shownPeriod },
-                        onSelect = { periodChoice = periodChoice + (pageDate.toString() to periods[it].first.name) },
+                        onSelect = {
+                            periodChoice = periodChoice + (pageDate.toString() to periods[it].first.name)
+                            scope.launch { fold.unfold() }
+                        },
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
                     Spacer(Modifier.height(8.dp))
@@ -360,9 +431,26 @@ fun FeedScreen(
                     }
                 )
                 Spacer(Modifier.height(4.dp))
+                }
 
-                if (activeMeals.isEmpty() && loadFailed) {
-                    Box(modifier = Modifier.fillMaxSize()) {
+                // Nothing here yet and an answer still to come: that's loading, not an empty plan.
+                val loading = mealsByDate.isEmpty() && !loadFailed && (refreshing || selectedCanteen == null)
+                // Without a list there is no scrolling to bring the header back: it stays out.
+                if ((loading || activeMeals.isEmpty()) && pageIdx == pagerState.currentPage) {
+                    LaunchedEffect(Unit) { fold.unfold() }
+                }
+                PullToReload(reloading = reloading, onReload = { state.reload(scope) }) {
+                if (loading) {
+                    Box(modifier = Modifier.fillMaxSize().padding(top = 56.dp), contentAlignment = Alignment.TopCenter) {
+                        CircularProgressIndicator(
+                            color = palette.forest,
+                            strokeWidth = 2.5.dp,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                } else if (activeMeals.isEmpty() && loadFailed) {
+                    // Scrollable, so that an empty page can be pulled down too.
+                    Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         EmptyState(
                             title = s.offlineTitle,
                             subtitle = s.offlineHint,
@@ -373,7 +461,7 @@ fun FeedScreen(
                         )
                     }
                 } else if (activeMeals.isEmpty()) {
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                         EmptyState(
                             title = when {
                                 pageDate < today -> s.emptyPast
@@ -389,7 +477,7 @@ fun FeedScreen(
                     val listState = rememberSaveable(shownPeriod, saver = LazyListState.Saver) { LazyListState() }
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().nestedScroll(rememberFoldOnScroll(fold, listState)),
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -456,6 +544,7 @@ fun FeedScreen(
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -643,6 +732,9 @@ private fun StatusRow(
 /** How many days the date strip shows side by side. */
 private const val VISIBLE_DAYS = 6
 
+/** The day the feed shows. Plain, not state: only read when the pager is set up anew. */
+private class DayInView(var day: LocalDate)
+
 /**
  * The days as a strip that scrolls sideways. It opens on today and the five
  * days after it, each as wide as when the strip was fixed; earlier days (and
@@ -668,7 +760,8 @@ private fun DateStrip(
     val labels = s.weekdaysShort
     val selectedIndex = dates.indexOf(selected)
     val todayIndex = dates.indexOf(today)
-    LaunchedEffect(selectedIndex) {
+    // Keyed by the day: when the list changes under an unchanged day the strip stays put.
+    LaunchedEffect(selected) {
         if (selectedIndex < 0) return@LaunchedEffect
         val first = state.firstVisibleItemIndex
         val firstIsCut = state.firstVisibleItemScrollOffset > 0
@@ -701,9 +794,14 @@ private fun DateStrip(
                     favoriteIds.containsFavorite(key) || favoriteIds.containsFavorite(md.meals?.title ?: "")
                 } || pickable.any { it in favoriteSideKeys }
                 DateChip(
-                    // Today says so itself, in place of a "Heute" line under the strip.
-                    label = if (d == today) s.today
-                    else labels[(d.dayOfWeek.isoDayNumber - 1).coerceAtLeast(0).coerceAtMost(6)],
+                    label = when {
+                        // Today says so itself, in place of a "Heute" line under the strip.
+                        d == today -> s.today
+                        // After a closed stretch into another month: "Jan 11", not a bare "Mo 11".
+                        monthNeedsSaying(dates.getOrNull(dates.indexOf(d) - 1), d) ->
+                            s.monthsShort.getOrElse(d.monthNumber - 1) { "" }
+                        else -> labels[(d.dayOfWeek.isoDayNumber - 1).coerceAtLeast(0).coerceAtMost(6)]
+                    },
                     day = d.dayOfMonth,
                     isToday = d == today,
                     isSelected = d == selected,

@@ -1,8 +1,10 @@
 package com.lkaesberg.mensaapp
 
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.plus
 
 /**
  * Pasta/Teppan-Yaki style "choose your sauce" meals carry a `fleisch` icon
@@ -128,4 +130,43 @@ internal fun periodHours(
 /** The service a day opens on: the afternoon once today's lunch is over, lunch on any other day. */
 internal fun defaultPeriod(isToday: Boolean, now: LocalTime): MealPeriod =
     if (isToday && now >= LUNCH_CUTOFF) MealPeriod.Afternoon else MealPeriod.Lunch
+
+/**
+ * The days the feed walks through: every day with a plan from [first] on, and
+ * today, which stays as the anchor even when nothing is served. Days without
+ * a plan (Sundays, holidays, the Christmas break) are left out, so neither the
+ * date strip nor a swipe stops on them. Until a plan is there, today and the
+ * days after it stand in ([placeholderDays] in all).
+ */
+internal fun feedDays(
+    today: LocalDate,
+    daysWithPlan: Set<LocalDate>,
+    first: LocalDate,
+    placeholderDays: Int = 6,
+): List<LocalDate> {
+    if (daysWithPlan.isEmpty()) return List(placeholderDays) { today.plus(it, DateTimeUnit.DAY) }
+    return (daysWithPlan.filter { it >= first } + today).distinct().sorted()
+}
+
+/**
+ * Where [day] sits in [days]; for a day that isn't one of them the next one
+ * after it, and the last one when there is none. Keeps the day in view when
+ * the list changes under it (the plan arriving, a day dropping out).
+ */
+/**
+ * Whether [day]'s chip in the date strip has to name its month: the strip
+ * jumped a closed stretch (longer than a weekend) from [previous] into another
+ * month, as from the Saturday before Christmas to a Monday in January. Without
+ * it "19" followed by "11" reads as going backwards.
+ */
+internal fun monthNeedsSaying(previous: LocalDate?, day: LocalDate): Boolean {
+    if (previous == null) return false
+    val jumped = day.toEpochDays() - previous.toEpochDays() > 3
+    return jumped && (day.month != previous.month || day.year != previous.year)
+}
+
+internal fun indexAtOrAfter(days: List<LocalDate>, day: LocalDate): Int {
+    val i = days.indexOfFirst { it >= day }
+    return if (i >= 0) i else (days.size - 1).coerceAtLeast(0)
+}
 

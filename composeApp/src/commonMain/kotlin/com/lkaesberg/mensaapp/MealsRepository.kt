@@ -109,6 +109,14 @@ class MealsRepository(private val postgrest: Postgrest) {
      * to a 90-day window for stats.
      */
     suspend fun getMealsHistory(canteenId: String, sinceDays: Int = 90): List<MealDate> = try {
+        fetchMealsHistory(canteenId, sinceDays)
+    } catch (e: Throwable) {
+        println("Error fetching meal history for canteen $canteenId: ${e.message}")
+        emptyList()
+    }
+
+    /** Like [getMealsHistory] but throws, so the caller can tell "no answer" from "never served". */
+    suspend fun fetchMealsHistory(canteenId: String, sinceDays: Int = 90): List<MealDate> {
         val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
         val since = today.minus(sinceDays, DateTimeUnit.DAY)
 
@@ -130,12 +138,9 @@ class MealsRepository(private val postgrest: Postgrest) {
         }.decodeList<MealDate>()
 
         // A dish taken off during service was still served that day.
-        raw.filter {
+        return raw.filter {
             (it.deactivatedAt == null || it.takenOff) && !MenuStructure.isNonDish(it.meals?.title.orEmpty())
         }
-    } catch (e: Throwable) {
-        println("Error fetching meal history for canteen $canteenId: ${e.message}")
-        emptyList()
     }
 
     /**
@@ -143,10 +148,14 @@ class MealsRepository(private val postgrest: Postgrest) {
      * 2026-05-03 migration. Returns an empty list if the table is not present
      * (older DB) or no prices have been scraped.
      */
-    suspend fun getCanteenPrices(canteenId: String): List<CanteenPrice> = try {
+    /** Throws when there is no answer; an empty list is an answer (the dishes carry their own prices). */
+    suspend fun fetchCanteenPrices(canteenId: String): List<CanteenPrice> =
         postgrest["canteen_prices"].select {
             filter { eq("canteen_id", canteenId) }
         }.decodeList<CanteenPrice>()
+
+    suspend fun getCanteenPrices(canteenId: String): List<CanteenPrice> = try {
+        fetchCanteenPrices(canteenId)
     } catch (e: Throwable) {
         println("Error fetching prices for canteen $canteenId: ${e.message}")
         emptyList()
@@ -158,18 +167,26 @@ class MealsRepository(private val postgrest: Postgrest) {
      * null on closed days. Empty list when the migration hasn't run.
      */
     suspend fun getCanteenHours(): List<CanteenHours> = try {
-        postgrest["canteen_hours"].select().decodeList<CanteenHours>()
+        fetchCanteenHours()
     } catch (e: Throwable) {
         println("Error fetching canteen hours: ${e.message}")
         emptyList()
     }
+
+    /** Like [getCanteenHours] but throws when there is no answer. */
+    suspend fun fetchCanteenHours(): List<CanteenHours> =
+        postgrest["canteen_hours"].select().decodeList<CanteenHours>()
+
+    /** Like [getOccupancyLatest] but throws when there is no answer. */
+    suspend fun fetchOccupancyLatest(): List<CanteenOccupancy> =
+        postgrest["canteen_occupancy_latest"].select().decodeList<CanteenOccupancy>()
 
     /**
      * Latest occupancy snapshot per canteen from the `canteen_occupancy_latest`
      * view. Empty list outside opening hours or before the first sync.
      */
     suspend fun getOccupancyLatest(): List<CanteenOccupancy> = try {
-        postgrest["canteen_occupancy_latest"].select().decodeList<CanteenOccupancy>()
+        fetchOccupancyLatest()
     } catch (e: Throwable) {
         println("Error fetching occupancy: ${e.message}")
         emptyList()
