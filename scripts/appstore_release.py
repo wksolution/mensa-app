@@ -9,7 +9,9 @@ then drives the App Store Connect API:
      already-submitted/live version (Apple would otherwise reject the upload
      silently via email).
   2. Wait until the build with CFBundleShortVersionString == <version> is
-     uploaded and finishes processing (state VALID).
+     uploaded and finishes processing (state VALID). If none appears in time,
+     say why from Xcode Cloud's own record of the tagged commit: no tag build
+     started, still running, failed (with its errors), or uploaded nothing.
   3. Set export compliance on the build if missing (uses-non-exempt = false;
      the app declares ITSAppUsesNonExemptEncryption=false anyway).
   4. Create the App Store version (or retarget the existing editable one)
@@ -42,6 +44,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 import time
 from collections.abc import Callable
@@ -79,6 +82,18 @@ OPEN_SUBMISSION_STATES = (
 # build (v1.3.8: POST /v1/appStoreVersions hit the 60 s read timeout).
 TRANSIENT_STATUSES = {429, 500, 502, 503, 504}
 MAX_ATTEMPTS = 4
+
+# Xcode Cloud ciBuildRun completion states that end without an upload.
+FAILED_RUN_STATUSES = {"FAILED", "ERRORED", "CANCELED", "SKIPPED"}
+# Lines of a failed Xcode Cloud build (actions and their errors) put in the log.
+MAX_REPORTED_ISSUES = 12
+# What to check by hand when Xcode Cloud's own record cannot be read.
+UNKNOWN_CAUSE = (
+    "check that (a) the Xcode Cloud workflow has a Tag start condition matching "
+    "this tag and an Archive action with 'TestFlight and App Store' distribution, "
+    "(b) the Xcode Cloud build succeeded, and (c) Apple did not email the account "
+    "holder about a rejected upload"
+)
 
 
 def retry_delay(attempt: int) -> int:
@@ -203,6 +218,23 @@ class AppStoreConnect:
     def get(self, path: str, **params) -> dict:
         return self.request("GET", path, params=params)
 
+    def try_get(self, path: str, **params) -> dict | None:
+        """One GET for diagnostics: None instead of retrying or failing the run."""
+        try:
+            response = self.session.get(
+                f"{BASE_URL}{path}",
+                params=params,
+                headers={"Authorization": f"Bearer {self._bearer()}"},
+                timeout=60,
+            )
+        except requests.RequestException as error:
+            log(f"  (GET {path}: {type(error).__name__})")
+            return None
+        if response.status_code != 200:
+            log(f"  (GET {path}: HTTP {response.status_code})")
+            return None
+        return response.json()
+
     def paged_data(self, path: str, **params) -> list[dict]:
         result = self.get(path, **params)
         data = list(result.get("data", []))
@@ -311,8 +343,171 @@ def preflight(versions: list[dict], target: str) -> None:
             )
 
 
+def one_line(text: object, limit: int = 300) -> str:
+    """Build output as a single log line of at most `limit` characters."""
+    flat = " ".join(str(text or "").split())
+    return flat if len(flat) <= limit else flat[: limit - 1] + "…"
+
+
+def head_commit() -> str | None:
+    """The checked-out commit: the tag's, in the release workflow."""
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return result.stdout.strip() or None
+
+
+def related(run: dict, name: str, included: dict) -> dict:
+    """Attributes of a build run's included relationship (scmGitReferences, ciWorkflows)."""
+    data = run.get("relationships", {}).get(name, {}).get("data") or {}
+    return included.get((data.get("type"), data.get("id")), {})
+
+
+def failed_steps(api: AppStoreConnect, run_id: str) -> list[str]:
+    """The failed actions of an Xcode Cloud build run and their errors, one per line."""
+    lines: list[str] = []
+    actions = api.try_get(f"/v1/ciBuildRuns/{run_id}/actions", limit="50") or {}
+    for action in actions.get("data", []):
+        attributes = action.get("attributes", {})
+        status = attributes.get("completionStatus")
+        if status in (None, "SUCCEEDED"):
+            continue
+        name = attributes.get("name") or attributes.get("actionType") or "action"
+        lines.append(f"{one_line(name, 80)}: {status}")
+        issues = api.try_get(f"/v1/ciBuildActions/{action['id']}/issues", limit="50") or {}
+        for issue in issues.get("data", []):
+            details = issue.get("attributes", {})
+            if details.get("issueType") not in ("ERROR", "TEST_FAILURE"):
+                continue
+            source = details.get("fileSource") or {}
+            where = ""
+            if source.get("path"):
+                where = f"{source['path']}:{source.get('lineNumber', '?')}: "
+            message = one_line(where + str(details.get("message") or ""))
+            lines.append(f"{details['issueType']}: {message}")
+            if len(lines) >= MAX_REPORTED_ISSUES:
+                return lines
+    return lines
+
+
+def explain_missing_build(
+    api: AppStoreConnect, app_id: str, version: str, commit: str | None
+) -> str:
+    """Why no processed build appeared, from App Store Connect and Xcode Cloud.
+
+    Runs only once the wait has already failed. Read-only and best effort: a
+    request that fails is logged and skipped, so the answer can only be less
+    specific, never change the outcome.
+    """
+    uploaded = (
+        api.try_get(
+            "/v1/builds",
+            **{
+                "filter[app]": app_id,
+                "filter[preReleaseVersion.version]": version,
+                "sort": "-uploadedDate",
+                "limit": "1",
+            },
+        )
+        or {}
+    ).get("data", [])
+    if uploaded:
+        state = uploaded[0].get("attributes", {}).get("processingState") or "?"
+        return (
+            f"build {version} was uploaded and is {state} at App Store Connect; "
+            "re-run this workflow (workflow_dispatch) once it is processed"
+        )
+
+    if not commit:
+        return f"the tagged commit is unknown, so Xcode Cloud was not asked; {UNKNOWN_CAUSE}"
+    product = (api.try_get(f"/v1/apps/{app_id}/ciProduct") or {}).get("data")
+    if not product:
+        return f"Xcode Cloud could not be read with this API key; {UNKNOWN_CAUSE}"
+    runs = api.try_get(
+        f"/v1/ciProducts/{product['id']}/buildRuns",
+        **{"sort": "-number", "limit": "50", "include": "sourceBranchOrTag,workflow"},
+    )
+    if runs is None:
+        return f"Xcode Cloud's build runs could not be read with this API key; {UNKNOWN_CAUSE}"
+    included = {
+        (item.get("type"), item.get("id")): item.get("attributes", {})
+        for item in runs.get("included", [])
+    }
+    ours = [
+        run for run in runs.get("data", [])
+        if (run.get("attributes", {}).get("sourceCommit") or {}).get("commitSha") == commit
+    ]
+    tag_runs = [
+        run for run in ours
+        if related(run, "sourceBranchOrTag", included).get("kind") == "TAG"
+    ]
+    for run in ours:
+        attributes = run.get("attributes", {})
+        ref = related(run, "sourceBranchOrTag", included)
+        workflow = related(run, "workflow", included)
+        state = f"{attributes.get('executionProgress')} {attributes.get('completionStatus') or ''}"
+        log(
+            f"Xcode Cloud build {attributes.get('number')} of {commit[:12]}: "
+            f"workflow '{one_line(workflow.get('name') or '?', 80)}', "
+            f"{(ref.get('kind') or '?').lower()} {one_line(ref.get('name') or '?', 80)}, "
+            f"{state.rstrip()}"
+        )
+
+    if not tag_runs:
+        seen = len(runs.get("data", []))
+        branch = ""
+        if ours:
+            attributes = ours[0].get("attributes", {})
+            branch = (
+                f" (only branch build {attributes.get('number')} ran on it: "
+                f"{attributes.get('completionStatus') or attributes.get('executionProgress')})"
+            )
+            if attributes.get("completionStatus") in FAILED_RUN_STATUSES:
+                for line in failed_steps(api, ours[0]["id"]):
+                    log(f"  {line}")
+        return (
+            f"Xcode Cloud started no tag build of commit {commit[:12]} among its last "
+            f"{seen} builds{branch}: the Tag start condition did not fire. Start the "
+            "tag workflow for this tag in App Store Connect → Xcode Cloud, then re-run "
+            "this workflow (workflow_dispatch)"
+        )
+
+    run = tag_runs[0]
+    attributes = run.get("attributes", {})
+    label = (
+        f"Xcode Cloud build {attributes.get('number')} of tag "
+        f"{one_line(related(run, 'sourceBranchOrTag', included).get('name') or '?', 80)}"
+    )
+    if attributes.get("executionProgress") != "COMPLETE":
+        return (
+            f"{label} is still {attributes.get('executionProgress')}; re-run this "
+            "workflow (workflow_dispatch) once it has finished"
+        )
+    status = attributes.get("completionStatus")
+    if status == "SUCCEEDED":
+        return (
+            f"{label} succeeded, but no build {version} reached App Store Connect: "
+            "check that its Archive action distributes to 'TestFlight and App Store', "
+            "and Apple's email to the account holder about a rejected upload"
+        )
+    steps = failed_steps(api, run["id"])
+    for line in steps:
+        log(f"  {line}")
+    first_error = next(
+        (line for line in steps if line.startswith(("ERROR", "TEST_FAILURE"))), None
+    )
+    return f"{label} ended {status}" + (f" — {first_error}" if first_error else "")
+
+
 def wait_for_build(
-    api: AppStoreConnect, app_id: str, version: str, wait_minutes: int
+    api: AppStoreConnect,
+    app_id: str,
+    version: str,
+    wait_minutes: int,
+    commit: str | None = None,
 ) -> str:
     """Poll until the Xcode Cloud build for this version finishes processing."""
     deadline = time.time() + wait_minutes * 60
@@ -350,14 +545,17 @@ def wait_for_build(
             )
 
         if time.time() > deadline:
+            # The cause comes first: log readers often see only the start of this line.
+            try:
+                cause = explain_missing_build(api, app_id, version, commit)
+            except Exception as error:  # noqa: BLE001 - must not mask the failure
+                cause = (
+                    f"Xcode Cloud's answer could not be read "
+                    f"({type(error).__name__}); {UNKNOWN_CAUSE}"
+                )
             fail(
                 f"No processed build with version {version} appeared within "
-                f"{wait_minutes} minutes. Check that (a) the Xcode Cloud "
-                "workflow has a Tag start condition matching this tag and an "
-                "Archive action with 'TestFlight and App Store' distribution, "
-                "(b) the Xcode Cloud build succeeded, and (c) Apple did not "
-                "email the account holder about a rejected upload. Re-run this "
-                "workflow (workflow_dispatch) once the build exists."
+                f"{wait_minutes} minutes: {cause}."
             )
         time.sleep(60)
 
@@ -728,6 +926,10 @@ def main() -> int:
     parser.add_argument("--notes", required=True, help="Notes JSON from release_notes.py")
     parser.add_argument("--bundle-id", default=DEFAULT_BUNDLE_ID)
     parser.add_argument("--wait-minutes", type=int, default=90)
+    parser.add_argument(
+        "--commit",
+        help="Commit the tag points to, to find its Xcode Cloud build (default: HEAD)",
+    )
     args = parser.parse_args()
 
     issuer_id = (os.environ.get("ASC_ISSUER_ID") or "").strip()
@@ -753,7 +955,9 @@ def main() -> int:
     versions = list_versions(api, app_id)
     preflight(versions, args.version)
 
-    build_id = wait_for_build(api, app_id, args.version, args.wait_minutes)
+    build_id = wait_for_build(
+        api, app_id, args.version, args.wait_minutes, args.commit or head_commit()
+    )
     ensure_export_compliance(api, build_id)
 
     versions = withdraw_pending_version(api, app_id, versions, args.version)
