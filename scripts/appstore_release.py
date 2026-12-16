@@ -552,10 +552,21 @@ def tag_workflow(workflows: list[dict], tag: str) -> dict | None:
     return None
 
 
-def tag_reference(api: AppStoreConnect, product_id: str, tag: str) -> str | None:
-    """Xcode Cloud's id of the tag in the product's repository (scmGitReferences)."""
-    repositories = api.try_get(f"/v1/ciProducts/{product_id}/primaryRepositories", limit="10") or {}
+def tag_reference(api: AppStoreConnect, product_id: str, tag: str) -> tuple[str | None, str]:
+    """Xcode Cloud's id of the tag in the product's repository (scmGitReferences).
+
+    Without the tag, the second value says what Xcode Cloud lists instead: the
+    repository it reads, when it last read it, and the newest tags it knows.
+    v1.5.0 and v1.5.1 were missing while their commits' branch builds ran, so
+    this tells a stale repository link from a missed tag push.
+    """
+    repositories = api.try_get(f"/v1/ciProducts/{product_id}/primaryRepositories", limit="10")
+    if repositories is None:
+        return None, "its repository could not be read"
+    seen = []
     for repository in repositories.get("data", []):
+        about = repository.get("attributes", {})
+        count, tags, complete = 0, [], False
         path, params = f"/v1/scmRepositories/{repository['id']}/gitReferences", {"limit": "200"}
         for _ in range(20):  # pages
             page = api.try_get(path, **params)
@@ -568,12 +579,26 @@ def tag_reference(api: AppStoreConnect, product_id: str, tag: str) -> str | None
                 if attributes.get("canonicalName") == f"refs/tags/{tag}" or (
                     attributes.get("kind") == "TAG" and attributes.get("name") == tag
                 ):
-                    return reference["id"]
+                    return reference["id"], ""
+                count += 1
+                if attributes.get("kind") == "TAG" and attributes.get("name"):
+                    tags.append(attributes["name"])
             next_url = page.get("links", {}).get("next")
             if not next_url:
+                complete = True
                 break
             path, params = next_url.removeprefix(BASE_URL), {}
-    return None
+        newest = sorted(
+            tags, key=lambda name: version_key(name.removeprefix("v")) or (-1, -1, -1), reverse=True
+        )[:3]
+        seen.append(
+            f"repository {about.get('ownerName') or '?'}/{about.get('repositoryName') or '?'} "
+            f"({about.get('httpCloneUrl') or 'no URL'}, last read by Xcode Cloud "
+            f"{about.get('lastAccessedDate') or '?'}): {count} references"
+            f"{'' if complete else ' (not all pages read)'}, newest tags: "
+            f"{', '.join(newest) or 'none'}"
+        )
+    return None, "; ".join(seen) or "no primary repository is connected"
 
 
 class NotYet(str):
@@ -614,10 +639,11 @@ def start_tag_build(api: AppStoreConnect, app_id: str, tag: str, commit: str) ->
             f"for {tag}, so none was started (workflows: {listing})"
         )
     name = one_line(workflow.get("attributes", {}).get("name") or "?", 80)
-    reference = tag_reference(api, product_id, tag)
+    reference, listed = tag_reference(api, product_id, tag)
     if reference is None:
         return NotYet(
-            f"Xcode Cloud does not list the tag {tag}, so workflow '{name}' was not started"
+            f"Xcode Cloud does not list the tag {tag} ({listed}), so workflow '{name}' "
+            "was not started"
         )
     status, answer = api.try_post(
         "/v1/ciBuildRuns",
