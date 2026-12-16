@@ -121,11 +121,19 @@ silently.
 - **Idempotent re-runs**: `workflow_dispatch` with a tag re-runs the whole
   flow safely — an already-submitted or live version exits as a no-op. Use
   this if the Xcode Cloud build finished after the 90-minute wait timed out.
+- **A missing tag build is started**: if Xcode Cloud has no build of the tag
+  10 minutes into the wait (its Tag start condition did not fire — v1.5.0 and
+  v1.5.1 got only a branch build), the script starts the enabled workflow
+  that archives for the App Store and whose tag (or manual tag) start
+  condition covers the tag, once. If no workflow qualifies, the log lists
+  each workflow with its tag start condition.
 - **A timed-out wait says why**: before failing, the script reads Xcode
   Cloud's builds of the tagged commit (read-only, same API key) and puts the
   cause in the error: no tag build started (start it in App Store Connect →
-  Xcode Cloud), still running, failed (with its first errors in the log), or
-  succeeded without an upload (distribution setting or Apple's email).
+  Xcode Cloud), still running, failed (with its first errors in the log, and
+  the last 40 lines of a failed `ci_scripts` script's own log from the build's
+  log bundle), or succeeded without an upload (distribution setting or
+  Apple's email).
 - **Superseding**: tagging a new version while an older one is still
   `WAITING_FOR_REVIEW` cancels that submission and submits the new version.
   A submission that is actively `IN_REVIEW` is never cancelled automatically

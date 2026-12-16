@@ -9,9 +9,12 @@ then drives the App Store Connect API:
      already-submitted/live version (Apple would otherwise reject the upload
      silently via email).
   2. Wait until the build with CFBundleShortVersionString == <version> is
-     uploaded and finishes processing (state VALID). If none appears in time,
-     say why from Xcode Cloud's own record of the tagged commit: no tag build
-     started, still running, failed (with its errors), or uploaded nothing.
+     uploaded and finishes processing (state VALID). If Xcode Cloud has not
+     started a build of the tag after a few minutes (its Tag start condition
+     did not fire), start the tag workflow through the API. If no build
+     appears in time, say why from Xcode Cloud's own record of the tagged
+     commit: no tag build started, still running, failed (with its errors and
+     the end of a failed ci_scripts script's log), or uploaded nothing.
   3. Set export compliance on the build if missing (uses-non-exempt = false;
      the app declares ITSAppUsesNonExemptEncryption=false anyway).
   4. Create the App Store version (or retarget the existing editable one)
@@ -42,11 +45,13 @@ Usage: appstore_release.py --version 1.1.0 --notes notes.json
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import subprocess
 import sys
 import time
+import zipfile
 from collections.abc import Callable
 
 import jwt  # PyJWT with the [crypto] extra
@@ -87,6 +92,15 @@ MAX_ATTEMPTS = 4
 FAILED_RUN_STATUSES = {"FAILED", "ERRORED", "CANCELED", "SKIPPED"}
 # Lines of a failed Xcode Cloud build (actions and their errors) put in the log.
 MAX_REPORTED_ISSUES = 12
+# A failed ci_scripts script is reported only as "exited with code 1"; its
+# own output is in the action's log bundle. Show this many of its last lines,
+# from a bundle and a file of at most this size.
+LOG_TAIL_LINES = 40
+MAX_LOG_BYTES = 100 * 1024 * 1024
+# Minutes to wait for Xcode Cloud's Tag start condition before starting the
+# tag build through the API. A tag build that fires shows up within a minute
+# or two; for v1.5.0 and v1.5.1 it never did, and only a branch build ran.
+TAG_BUILD_GRACE_MINUTES = 10
 # What to check by hand when Xcode Cloud's own record cannot be read.
 UNKNOWN_CAUSE = (
     "check that (a) the Xcode Cloud workflow has a Tag start condition matching "
@@ -235,6 +249,22 @@ class AppStoreConnect:
             return None
         return response.json()
 
+    def try_post(self, path: str, body: dict) -> tuple[int | None, dict]:
+        """One POST, never repeated: (HTTP status or None on a network error, JSON body)."""
+        try:
+            response = self.session.post(
+                f"{BASE_URL}{path}",
+                json=body,
+                headers={"Authorization": f"Bearer {self._bearer()}"},
+                timeout=60,
+            )
+        except requests.RequestException as error:
+            return None, {"errors": [{"code": type(error).__name__}]}
+        try:
+            return response.status_code, response.json()
+        except ValueError:
+            return response.status_code, {}
+
     def paged_data(self, path: str, **params) -> list[dict]:
         result = self.get(path, **params)
         data = list(result.get("data", []))
@@ -366,11 +396,58 @@ def related(run: dict, name: str, included: dict) -> dict:
     return included.get((data.get("type"), data.get("id")), {})
 
 
+def script_log_tail(api: AppStoreConnect, action_id: str, script: str) -> list[str]:
+    """The end of a failed ci_scripts script's own output, from the action's log bundle."""
+    stem = script.removesuffix(".sh")
+    artifacts = api.try_get(f"/v1/ciBuildActions/{action_id}/artifacts", limit="50") or {}
+    bundles = [
+        item.get("attributes", {})
+        for item in artifacts.get("data", [])
+        if item.get("attributes", {}).get("fileType") == "LOG_BUNDLE"
+    ]
+    if not bundles or not bundles[0].get("downloadUrl"):
+        return [f"(no log bundle to read {script}'s output from)"]
+    bundle = bundles[0]
+    if (bundle.get("fileSize") or 0) > MAX_LOG_BYTES:
+        return [f"(log bundle of {bundle.get('fileSize')} bytes not read)"]
+    try:
+        # A pre-signed download URL: no Authorization header, so the API token
+        # never goes to another host.
+        response = requests.get(bundle["downloadUrl"], timeout=120)
+        response.raise_for_status()
+        archive = zipfile.ZipFile(io.BytesIO(response.content))
+    except (requests.RequestException, zipfile.BadZipFile) as error:
+        return [f"(log bundle could not be read: {type(error).__name__})"]
+    with archive:
+        names = [info for info in archive.infolist() if not info.is_dir()]
+        logs = sorted(
+            (info for info in names if stem in info.filename.rsplit("/", 1)[-1]),
+            key=lambda info: not info.filename.endswith(".log"),
+        )
+        if not logs:
+            listing = ", ".join(info.filename for info in names)
+            return [f"(no file named after {stem} in the log bundle; it holds: {one_line(listing, 600)})"]
+        if logs[0].file_size > MAX_LOG_BYTES:
+            return [f"({logs[0].filename} is {logs[0].file_size} bytes; not read)"]
+        text = archive.read(logs[0]).decode("utf-8", "replace")
+    tail = [line for line in text.splitlines() if line.strip()][-LOG_TAIL_LINES:]
+    return [f"last {len(tail)} lines of {logs[0].filename}:"] + [
+        f"| {one_line(line)}" for line in tail
+    ]
+
+
 def failed_steps(api: AppStoreConnect, run_id: str) -> list[str]:
-    """The failed actions of an Xcode Cloud build run and their errors, one per line."""
+    """The failed actions of an Xcode Cloud build run and their errors, one per line.
+
+    A failed ci_scripts script comes with the end of its own log: Xcode Cloud's
+    issue says only "exited with code 1" (build 47 of v1.5.1's commit).
+    """
     lines: list[str] = []
+    failed_scripts: list[tuple[str, str]] = []
     actions = api.try_get(f"/v1/ciBuildRuns/{run_id}/actions", limit="50") or {}
     for action in actions.get("data", []):
+        if len(lines) >= MAX_REPORTED_ISSUES:
+            break
         attributes = action.get("attributes", {})
         status = attributes.get("completionStatus")
         if status in (None, "SUCCEEDED"):
@@ -383,14 +460,178 @@ def failed_steps(api: AppStoreConnect, run_id: str) -> list[str]:
             if details.get("issueType") not in ("ERROR", "TEST_FAILURE"):
                 continue
             source = details.get("fileSource") or {}
-            where = ""
-            if source.get("path"):
-                where = f"{source['path']}:{source.get('lineNumber', '?')}: "
+            path = str(source.get("path") or "")
+            where = f"{path}:{source.get('lineNumber', '?')}: " if path else ""
             message = one_line(where + str(details.get("message") or ""))
             lines.append(f"{details['issueType']}: {message}")
+            if "/ci_scripts/" in path and path.endswith(".sh"):
+                failed_scripts.append((action["id"], path.rsplit("/", 1)[-1]))
             if len(lines) >= MAX_REPORTED_ISSUES:
-                return lines
+                break
+    for action_id, script in failed_scripts[:1]:
+        lines.extend(script_log_tail(api, action_id, script))
     return lines
+
+
+def ci_product_id(api: AppStoreConnect, app_id: str) -> str | None:
+    product = (api.try_get(f"/v1/apps/{app_id}/ciProduct") or {}).get("data")
+    return product["id"] if product else None
+
+
+def recent_runs(api: AppStoreConnect, product_id: str) -> dict | None:
+    """Xcode Cloud's newest build runs, with their branch or tag and workflow."""
+    return api.try_get(
+        f"/v1/ciProducts/{product_id}/buildRuns",
+        **{"sort": "-number", "limit": "50", "include": "sourceBranchOrTag,workflow"},
+    )
+
+
+def included_attributes(document: dict) -> dict:
+    return {
+        (item.get("type"), item.get("id")): item.get("attributes", {})
+        for item in document.get("included", [])
+    }
+
+
+def runs_of_commit(runs: dict, commit: str) -> list[dict]:
+    return [
+        run for run in runs.get("data", [])
+        if (run.get("attributes", {}).get("sourceCommit") or {}).get("commitSha") == commit
+    ]
+
+
+def tag_condition_matches(condition: dict | None, tag: str) -> bool:
+    """Whether a workflow's (manual) tag start condition covers this tag."""
+    source = (condition or {}).get("source") or {}
+    if source.get("isAllMatch"):
+        return True
+    for pattern in source.get("patterns") or []:
+        text = pattern.get("pattern") or ""
+        if tag.startswith(text) if pattern.get("isPrefix") else tag == text:
+            return True
+    return False
+
+
+def archives_for_app_store(workflow: dict) -> bool:
+    return any(
+        action.get("actionType") == "ARCHIVE"
+        and action.get("buildDistributionAudience") == "APP_STORE_ELIGIBLE"
+        for action in workflow.get("attributes", {}).get("actions") or []
+    )
+
+
+def describe_workflow(workflow: dict) -> str:
+    attributes = workflow.get("attributes", {})
+    source = (attributes.get("tagStartCondition") or {}).get("source") or {}
+    if not attributes.get("tagStartCondition"):
+        tags = "none"
+    elif source.get("isAllMatch"):
+        tags = "any tag"
+    else:
+        tags = ", ".join(
+            (p.get("pattern") or "") + ("*" if p.get("isPrefix") else "")
+            for p in source.get("patterns") or []
+        ) or "?"
+    return (
+        f"'{one_line(attributes.get('name') or '?', 80)}' "
+        f"({'enabled' if attributes.get('isEnabled') else 'disabled'}, tag start: {tags}, "
+        f"App Store archive: {'yes' if archives_for_app_store(workflow) else 'no'})"
+    )
+
+
+def tag_workflow(workflows: list[dict], tag: str) -> dict | None:
+    """The enabled workflow that archives for the App Store and builds this tag."""
+    candidates = [
+        workflow for workflow in workflows
+        if workflow.get("attributes", {}).get("isEnabled") and archives_for_app_store(workflow)
+    ]
+    for condition in ("tagStartCondition", "manualTagStartCondition"):
+        for workflow in candidates:
+            if tag_condition_matches(workflow["attributes"].get(condition), tag):
+                return workflow
+    return None
+
+
+def tag_reference(api: AppStoreConnect, product_id: str, tag: str) -> str | None:
+    """Xcode Cloud's id of the tag in the product's repository (scmGitReferences)."""
+    repositories = api.try_get(f"/v1/ciProducts/{product_id}/primaryRepositories", limit="10") or {}
+    for repository in repositories.get("data", []):
+        path, params = f"/v1/scmRepositories/{repository['id']}/gitReferences", {"limit": "200"}
+        for _ in range(20):  # pages
+            page = api.try_get(path, **params)
+            if page is None:
+                break
+            for reference in page.get("data", []):
+                attributes = reference.get("attributes", {})
+                if attributes.get("isDeleted"):
+                    continue
+                if attributes.get("canonicalName") == f"refs/tags/{tag}" or (
+                    attributes.get("kind") == "TAG" and attributes.get("name") == tag
+                ):
+                    return reference["id"]
+            next_url = page.get("links", {}).get("next")
+            if not next_url:
+                break
+            path, params = next_url.removeprefix(BASE_URL), {}
+    return None
+
+
+def start_tag_build(api: AppStoreConnect, app_id: str, tag: str, commit: str) -> str | None:
+    """Start the tag's Xcode Cloud build when its Tag start condition did not fire.
+
+    None when Xcode Cloud already built (or is building) the tag; otherwise what
+    happened, for the log and the timeout error. Never sends the start twice.
+    """
+    product_id = ci_product_id(api, app_id)
+    if not product_id:
+        return "Xcode Cloud could not be read with this API key, so no tag build was started"
+    runs = recent_runs(api, product_id)
+    if runs is None:
+        return "Xcode Cloud's build runs could not be read, so no tag build was started"
+    included = included_attributes(runs)
+    if any(
+        related(run, "sourceBranchOrTag", included).get("kind") == "TAG"
+        for run in runs_of_commit(runs, commit)
+    ):
+        return None
+    workflows = (api.try_get(f"/v1/ciProducts/{product_id}/workflows", limit="50") or {}).get(
+        "data", []
+    )
+    workflow = tag_workflow(workflows, tag)
+    if workflow is None:
+        listing = "; ".join(describe_workflow(w) for w in workflows) or "none readable"
+        return (
+            f"no enabled workflow archives for the App Store with a tag start condition "
+            f"for {tag}, so none was started (workflows: {listing})"
+        )
+    name = one_line(workflow.get("attributes", {}).get("name") or "?", 80)
+    reference = tag_reference(api, product_id, tag)
+    if reference is None:
+        return f"Xcode Cloud does not list the tag {tag}, so workflow '{name}' was not started"
+    status, answer = api.try_post(
+        "/v1/ciBuildRuns",
+        {
+            "data": {
+                "type": "ciBuildRuns",
+                "relationships": {
+                    "workflow": {"data": {"type": "ciWorkflows", "id": workflow["id"]}},
+                    "sourceBranchOrTag": {
+                        "data": {"type": "scmGitReferences", "id": reference}
+                    },
+                },
+            }
+        },
+    )
+    errors = "; ".join(
+        one_line(f"{e.get('code', '?')} {e.get('detail') or e.get('title') or ''}", 200)
+        for e in answer.get("errors", [])
+    )
+    if status is None:
+        return f"the request to start workflow '{name}' for {tag} got no answer ({errors})"
+    if status != 201:
+        return f"starting workflow '{name}' for {tag} failed (HTTP {status}: {errors or '?'})"
+    number = answer.get("data", {}).get("attributes", {}).get("number")
+    return f"started Xcode Cloud build {number} of {tag} with workflow '{name}'"
 
 
 def explain_missing_build(
@@ -423,23 +664,14 @@ def explain_missing_build(
 
     if not commit:
         return f"the tagged commit is unknown, so Xcode Cloud was not asked; {UNKNOWN_CAUSE}"
-    product = (api.try_get(f"/v1/apps/{app_id}/ciProduct") or {}).get("data")
-    if not product:
+    product_id = ci_product_id(api, app_id)
+    if not product_id:
         return f"Xcode Cloud could not be read with this API key; {UNKNOWN_CAUSE}"
-    runs = api.try_get(
-        f"/v1/ciProducts/{product['id']}/buildRuns",
-        **{"sort": "-number", "limit": "50", "include": "sourceBranchOrTag,workflow"},
-    )
+    runs = recent_runs(api, product_id)
     if runs is None:
         return f"Xcode Cloud's build runs could not be read with this API key; {UNKNOWN_CAUSE}"
-    included = {
-        (item.get("type"), item.get("id")): item.get("attributes", {})
-        for item in runs.get("included", [])
-    }
-    ours = [
-        run for run in runs.get("data", [])
-        if (run.get("attributes", {}).get("sourceCommit") or {}).get("commitSha") == commit
-    ]
+    included = included_attributes(runs)
+    ours = runs_of_commit(runs, commit)
     tag_runs = [
         run for run in ours
         if related(run, "sourceBranchOrTag", included).get("kind") == "TAG"
@@ -508,9 +740,17 @@ def wait_for_build(
     version: str,
     wait_minutes: int,
     commit: str | None = None,
+    tag: str | None = None,
 ) -> str:
-    """Poll until the Xcode Cloud build for this version finishes processing."""
+    """Poll until the Xcode Cloud build for this version finishes processing.
+
+    After TAG_BUILD_GRACE_MINUTES without a build of the tag, start its Xcode
+    Cloud workflow once (start_tag_build).
+    """
     deadline = time.time() + wait_minutes * 60
+    start_check_at = time.time() + TAG_BUILD_GRACE_MINUTES * 60
+    start_checked = False
+    start_note: str | None = None
     base_filters = {
         "filter[app]": app_id,
         "filter[preReleaseVersion.version]": version,
@@ -544,6 +784,18 @@ def wait_for_build(
                 "with the reason; fix it and push a new tag."
             )
 
+        if commit and tag and not start_checked and time.time() > start_check_at:
+            start_checked = True
+            try:
+                start_note = start_tag_build(api, app_id, tag, commit)
+            except Exception as error:  # noqa: BLE001 - the wait goes on regardless
+                start_note = f"the tag build check failed ({type(error).__name__})"
+            if start_note:
+                log(
+                    f"No Xcode Cloud tag build of {commit[:12]} after "
+                    f"{TAG_BUILD_GRACE_MINUTES} min: {start_note}."
+                )
+
         if time.time() > deadline:
             # The cause comes first: log readers often see only the start of this line.
             try:
@@ -553,6 +805,8 @@ def wait_for_build(
                     f"Xcode Cloud's answer could not be read "
                     f"({type(error).__name__}); {UNKNOWN_CAUSE}"
                 )
+            if start_note:
+                cause += f" (this run: {start_note})"
             fail(
                 f"No processed build with version {version} appeared within "
                 f"{wait_minutes} minutes: {cause}."
@@ -930,6 +1184,10 @@ def main() -> int:
         "--commit",
         help="Commit the tag points to, to find its Xcode Cloud build (default: HEAD)",
     )
+    parser.add_argument(
+        "--tag",
+        help="The release tag, to start its Xcode Cloud build if needed (default: v<version>)",
+    )
     args = parser.parse_args()
 
     issuer_id = (os.environ.get("ASC_ISSUER_ID") or "").strip()
@@ -956,7 +1214,12 @@ def main() -> int:
     preflight(versions, args.version)
 
     build_id = wait_for_build(
-        api, app_id, args.version, args.wait_minutes, args.commit or head_commit()
+        api,
+        app_id,
+        args.version,
+        args.wait_minutes,
+        args.commit or head_commit(),
+        args.tag or f"v{args.version}",
     )
     ensure_export_compliance(api, build_id)
 
