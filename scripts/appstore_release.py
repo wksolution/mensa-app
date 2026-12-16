@@ -576,18 +576,27 @@ def tag_reference(api: AppStoreConnect, product_id: str, tag: str) -> str | None
     return None
 
 
+class NotYet(str):
+    """A start_tag_build note when nothing was sent and a later check may succeed."""
+
+
 def start_tag_build(api: AppStoreConnect, app_id: str, tag: str, commit: str) -> str | None:
     """Start the tag's Xcode Cloud build when its Tag start condition did not fire.
 
     None when Xcode Cloud already built (or is building) the tag; otherwise what
-    happened, for the log and the timeout error. Never sends the start twice.
+    happened, for the log and the timeout error, as NotYet when nothing was sent
+    and a later check may succeed. Never sends the start twice.
     """
     product_id = ci_product_id(api, app_id)
     if not product_id:
-        return "Xcode Cloud could not be read with this API key, so no tag build was started"
+        return NotYet(
+            "Xcode Cloud could not be read with this API key, so no tag build was started"
+        )
     runs = recent_runs(api, product_id)
     if runs is None:
-        return "Xcode Cloud's build runs could not be read, so no tag build was started"
+        return NotYet(
+            "Xcode Cloud's build runs could not be read, so no tag build was started"
+        )
     included = included_attributes(runs)
     if any(
         related(run, "sourceBranchOrTag", included).get("kind") == "TAG"
@@ -607,7 +616,9 @@ def start_tag_build(api: AppStoreConnect, app_id: str, tag: str, commit: str) ->
     name = one_line(workflow.get("attributes", {}).get("name") or "?", 80)
     reference = tag_reference(api, product_id, tag)
     if reference is None:
-        return f"Xcode Cloud does not list the tag {tag}, so workflow '{name}' was not started"
+        return NotYet(
+            f"Xcode Cloud does not list the tag {tag}, so workflow '{name}' was not started"
+        )
     status, answer = api.try_post(
         "/v1/ciBuildRuns",
         {
@@ -745,10 +756,13 @@ def wait_for_build(
     """Poll until the Xcode Cloud build for this version finishes processing.
 
     After TAG_BUILD_GRACE_MINUTES without a build of the tag, start its Xcode
-    Cloud workflow once (start_tag_build).
+    Cloud workflow once (start_tag_build). While the answer is NotYet (Xcode
+    Cloud does not list the tag yet, or could not be read), check again every
+    TAG_BUILD_GRACE_MINUTES.
     """
     deadline = time.time() + wait_minutes * 60
     start_check_at = time.time() + TAG_BUILD_GRACE_MINUTES * 60
+    start_checks = 0
     start_checked = False
     start_note: str | None = None
     base_filters = {
@@ -785,15 +799,21 @@ def wait_for_build(
             )
 
         if commit and tag and not start_checked and time.time() > start_check_at:
-            start_checked = True
+            start_checks += 1
             try:
                 start_note = start_tag_build(api, app_id, tag, commit)
             except Exception as error:  # noqa: BLE001 - the wait goes on regardless
                 start_note = f"the tag build check failed ({type(error).__name__})"
+            start_checked = not isinstance(start_note, NotYet)
+            start_check_at = time.time() + TAG_BUILD_GRACE_MINUTES * 60
             if start_note:
+                again = (
+                    "" if start_checked
+                    else f"; checking again in {TAG_BUILD_GRACE_MINUTES} min"
+                )
                 log(
                     f"No Xcode Cloud tag build of {commit[:12]} after "
-                    f"{TAG_BUILD_GRACE_MINUTES} min: {start_note}."
+                    f"{TAG_BUILD_GRACE_MINUTES * start_checks} min: {start_note}{again}."
                 )
 
         if time.time() > deadline:
