@@ -128,7 +128,12 @@ silently.
   condition covers the tag, once. If no workflow qualifies, the log lists
   each workflow with its tag start condition. If Xcode Cloud does not list
   the tag yet (v1.5.1's manual run: it never saw the tag), or cannot be read,
-  it checks again every 10 minutes until the wait ends.
+  it checks again every 10 minutes until the wait ends. The log then names
+  the repository Xcode Cloud reads, when it last read it, and the newest tags
+  it lists: an old owner or name there means Xcode Cloud's link to GitHub
+  needs reconnecting (App Store Connect → Xcode Cloud → Settings →
+  Repositories); the right repository with older tags means the tag push
+  never reached it.
 - **Homebrew in Xcode Cloud**: `ci_post_clone.sh` installs the JDK with
   Homebrew's downloads one at a time and up to three tries; parallel
   downloads once collided on a half-downloaded file and failed the build.
