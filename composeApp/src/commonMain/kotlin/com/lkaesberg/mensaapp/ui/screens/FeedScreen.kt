@@ -98,6 +98,8 @@ import com.lkaesberg.mensaapp.ui.components.DateChip
 import com.lkaesberg.mensaapp.ui.components.EmptyState
 import com.lkaesberg.mensaapp.ui.components.FilterChipsRow
 import com.lkaesberg.mensaapp.ui.components.HeaderFold
+import com.lkaesberg.mensaapp.ui.components.UnfoldWhenListFits
+import com.lkaesberg.mensaapp.ui.components.foldOnWheel
 import com.lkaesberg.mensaapp.ui.components.PullToReload
 import com.lkaesberg.mensaapp.ui.components.foldsAway
 import com.lkaesberg.mensaapp.ui.components.rememberFoldOnScroll
@@ -475,9 +477,13 @@ fun FeedScreen(
                     val meals = if (shownPeriod == MealPeriod.Afternoon) afternoonMeals else lunchMeals
                     // Switching the service starts its list at the top.
                     val listState = rememberSaveable(shownPeriod, saver = LazyListState.Saver) { LazyListState() }
+                    UnfoldWhenListFits(fold, listState, enabled = pageIdx == pagerState.currentPage)
                     LazyColumn(
                         state = listState,
-                        modifier = Modifier.fillMaxSize().nestedScroll(rememberFoldOnScroll(fold, listState)),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .nestedScroll(rememberFoldOnScroll(fold, listState))
+                            .foldOnWheel(fold, listState),
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
