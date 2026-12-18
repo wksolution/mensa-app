@@ -22,7 +22,8 @@ import kotlinx.datetime.todayIn
  *     stay visible, greyed out via MealCard's deactivatedAt handling, instead
  *     of the feed going blank;
  *   • the dish was taken off while being served (sold out, swapped) — the sync
- *     flags it `removed_during_service`, and it stays as "Nicht mehr da";
+ *     flags it `removed_during_service`, and a main dish stays as "Nicht mehr
+ *     da" ([MealDate.takenOff]); a side, salad or dessert just goes;
  *   • a counter was renamed, retired or corrected before opening while the
  *     rest of the day is still served (e.g. "Turm Vegan" → "Turm Vegan Kombi")
  *     — the stale row has to go, the API is the ground truth.
@@ -137,9 +138,9 @@ class MealsRepository(private val postgrest: Postgrest) {
             order("served_on", Order.DESCENDING)
         }.decodeList<MealDate>()
 
-        // A dish taken off during service was still served that day.
+        // Anything taken off during service was still served that day, sides too.
         return raw.filter {
-            (it.deactivatedAt == null || it.takenOff) && !MenuStructure.isNonDish(it.meals?.title.orEmpty())
+            (it.deactivatedAt == null || it.removedDuringService) && !MenuStructure.isNonDish(it.meals?.title.orEmpty())
         }
     }
 

@@ -1,5 +1,6 @@
 package com.lkaesberg.mensaapp
 
+import com.lkaesberg.mensaapp.data.MenuStructure
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -121,8 +122,12 @@ data class MealDate(
     // Embedded join, will be null if not requested
     val meals: Meal? = null,
 ) {
-    /** Taken off the plan while it was being served: shown as "Nicht mehr da", still rateable. */
-    val takenOff: Boolean get() = deactivatedAt != null && removedDuringService
+    /**
+     * A dish taken off the plan while it was being served: shown as "Nicht mehr
+     * da", still rateable. Only main dishes: sides, salads and desserts change
+     * all day, and one taken off simply goes (2026-12-17).
+     */
+    val takenOff: Boolean get() = deactivatedAt != null && removedDuringService && !MenuStructure.isCounter(this)
 }
 
 @Serializable
