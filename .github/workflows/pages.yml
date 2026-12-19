@@ -59,12 +59,24 @@ jobs:
         uses: actions/configure-pages@v5
 
       # 6. Upload the built artifact to Pages
+      # Named per attempt: deploy-pages looks across all attempts of a run and
+      # needs exactly one artifact with its name, so a re-run after a failed
+      # deploy would otherwise find two.
       - name: "📤 Upload GitHub Pages artifact"
         uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: ./composeApp/build/dist/wasmJs/productionExecutable
+
+      # GitHub's artifact list can trail the upload by a moment, and deploy-pages
+      # asks it once: asked under 0.3 s after the upload it found 0 artifacts
+      # and failed the deploy three times in a week.
+      - name: "⏳ Wait for the artifact to be listed"
+        run: sleep 10
 
       # 7. Deploy to GitHub Pages
       - name: "🚀 Deploy to GitHub Pages"
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

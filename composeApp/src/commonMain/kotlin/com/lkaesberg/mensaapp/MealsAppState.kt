@@ -383,7 +383,8 @@ class MealsAppState(
                 requests += loadPricesForSelected(this, force)
             }
             refresh(this, OfflineCache.CANTEENS, ShelfLife.basics, force) {
-                val fetched = try {
+                // Only the Mensen: the repository leaves out the cafés.
+                val list = try {
                     repository.fetchCanteens()
                 } catch (e: CancellationException) {
                     throw e
@@ -393,10 +394,6 @@ class MealsAppState(
                     if (_canteens.value.isEmpty()) _loadFailed.value = true
                     return@refresh false
                 }
-                // Drop the ones the static metadata doesn't recognise (e.g. cafés
-                // synced via mensa-hours-sync that we don't surface in the picker).
-                // This keeps Nordmensa-style ghosts off the screen if the row lingers in DB.
-                val list = fetched.filter { CanteenStaticData.matchFor(it.name) != null }
                 _canteens.value = list
                 cache.write(OfflineCache.CANTEENS, ListSerializer(Canteen.serializer()), list)
                 true

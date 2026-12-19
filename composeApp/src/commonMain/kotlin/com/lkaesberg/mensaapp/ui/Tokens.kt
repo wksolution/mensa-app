@@ -16,6 +16,8 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.lkaesberg.mensaapp.i18n.Strings
+import com.lkaesberg.mensaapp.i18n.StringsDe
 
 /**
  * Direction-M palette: forest moss + amber on warm paper.
@@ -134,17 +136,18 @@ object DietColors {
         else -> "?"
     }
 
-    fun longLabel(kind: String): String = when (kind.lowercase()) {
-        "vegan" -> "Vegan"
-        "vegetarisch" -> "Vegetarisch"
-        "fleisch" -> "Fleisch"
-        "fisch" -> "Fisch"
-        "strohschwein" -> "Strohschwein"
-        "leinetalerrind" -> "Leinetaler Rind"
-        "bio" -> "Bio"
-        "regional" -> "Regional"
-        "klimaessen" -> "Klimaessen"
-        "nds" -> "Niedersachsen"
+    /** The diet's name in [s]'s language; German unless told otherwise. */
+    fun longLabel(kind: String, s: Strings = StringsDe): String = when (kind.lowercase()) {
+        "vegan" -> s.dietVegan
+        "vegetarisch" -> s.dietVegetarian
+        "fleisch" -> s.dietMeat
+        "fisch" -> s.dietFish
+        "strohschwein" -> s.dietPork
+        "leinetalerrind" -> s.dietBeef
+        "bio" -> s.dietBio
+        "regional" -> s.dietRegional
+        "klimaessen" -> s.dietClimate
+        "nds" -> s.dietNds
         else -> kind.replaceFirstChar { it.uppercase() }
     }
 }

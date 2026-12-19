@@ -1,5 +1,6 @@
 package com.lkaesberg.mensaapp.ui.components
 
+import com.lkaesberg.mensaapp.i18n.LocalStrings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -40,7 +41,7 @@ fun DietPip(
         if (icon != null) {
             Icon(
                 imageVector = icon,
-                contentDescription = DietColors.longLabel(kind),
+                contentDescription = DietColors.longLabel(kind, LocalStrings.current),
                 tint = Color.White,
                 modifier = Modifier.size(size * 0.7f),
             )

@@ -1,5 +1,6 @@
 package com.lkaesberg.mensaapp
 
+import com.lkaesberg.mensaapp.data.CanteenStaticData
 import com.lkaesberg.mensaapp.data.MenuStructure
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.query.Columns
@@ -55,9 +56,14 @@ class MealsRepository(private val postgrest: Postgrest) {
         emptyList()
     }
 
-    /** Like [getCanteens] but throws, so the feed can tell "offline" from "nothing planned". */
+    /**
+     * Like [getCanteens] but throws, so the feed can tell "offline" from "nothing planned".
+     * Only the Mensen the app knows ([CanteenStaticData]): the table also holds the cafés
+     * that mensa-hours-sync adds, which have no menu.
+     */
     suspend fun fetchCanteens(): List<Canteen> =
         postgrest["canteens"].select().decodeList<Canteen>()
+            .filter { CanteenStaticData.matchFor(it.name) != null }
 
     suspend fun getMealsForCanteen(canteenId: String): Map<LocalDate, List<MealDate>> = try {
         fetchMealsForCanteen(canteenId)

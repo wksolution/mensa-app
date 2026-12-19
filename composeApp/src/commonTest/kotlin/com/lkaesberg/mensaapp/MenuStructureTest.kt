@@ -260,6 +260,20 @@ class MenuStructureTest {
     }
 
     @Test
+    fun frittenchef_isOnePlate_andItsToppingIsNotASide() {
+        // Zentralmensa, 2027-01-11, as upstream sends it.
+        val fritten = md(
+            "Frittenchef ZM", "Pommes Cajunstyle", 160,
+            sides = listOf("Pulled Pork mit Sauce Hollandaise und gebratenem Blumenkohl oder veganer Sojabolognese und veganem Gouda"),
+        )
+        val menu = md("Menü", "Schnitzel", 80, sides = listOf("Pommes frites"))
+        assertTrue(MenuStructure.isCombinedDish(fritten))
+        assertFalse(MenuStructure.hasSeparableSides(fritten))
+        assertTrue(MenuStructure.hasSeparableSides(menu))
+        assertEquals(listOf("Pommes frites"), MenuStructure.menuSides(listOf(fritten, menu)))
+    }
+
+    @Test
     fun sides_dropDishPartsSaucesAtCountersAndSplitChoices() {
         // Cases from 2026-11-26.
         assertFalse(MenuStructure.isRealSide("Utrechter Art mit Champignons Tomaten und Gouda überbacken mit cremiger Kräutersauce"))

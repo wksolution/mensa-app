@@ -309,9 +309,21 @@ object MenuStructure {
         return weighedBuffet.containsMatchIn(text)
     }
 
-    /** Real sides of the day's mains, first appearance first, without duplicates. Buffets don't count. */
+    /**
+     * A dish served as one plate, whatever its essen2 lists: at the Frittenchef
+     * (Zentralmensa) "Pommes Cajunstyle" comes with "Pulled Pork mit Sauce
+     * Hollandaise … oder veganer Sojabolognese …" on top — a choice of topping,
+     * not sides to take on their own. Mirror of isCombinedDish() in
+     * supabase/functions/_shared/menu.ts.
+     */
+    fun isCombinedDish(md: MealDate): Boolean = "fritten" in md.category.lowercase()
+
+    /** Whether what a dish lists can be picked as sides: not for a weighed buffet or a [isCombinedDish]. */
+    fun hasSeparableSides(md: MealDate): Boolean = !isPricedPer100g(md) && !isCombinedDish(md)
+
+    /** Real sides of the day's mains, first appearance first, without duplicates. Buffets and combined dishes don't count. */
     fun menuSides(meals: List<MealDate>): List<String> = meals
-        .filter { !isCounter(it) && !isPricedPer100g(it) }
+        .filter { !isCounter(it) && hasSeparableSides(it) }
         .flatMap { it.meals?.sidesFor(Locale.De).orEmpty() }
         .flatMap { sideChoices(it) }
         .distinctBy { it.trim().lowercase() }

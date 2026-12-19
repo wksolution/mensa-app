@@ -163,6 +163,7 @@ data class Strings(
     val weeksAgo: (Int) -> String,
     val monthsAgo: (Int) -> String,
     val recently: String,
+    val soon: String,                  // a date still ahead, where "… ago" goes
 
     // Community photos & ratings
     val photoAdd: String,
@@ -284,7 +285,7 @@ val StringsDe = Strings(
     noFavoritesPlanned = "Keine Favoriten geplant",
     checkBackHint = "Schau später vorbei – neue Speisepläne werden täglich geladen.",
     nextThreeDays = "NÄCHSTE 3 TAGE",
-    favsArrivingSoon = { n -> "$n Favoriten kommen!" },
+    favsArrivingSoon = { n -> if (n == 1) "1 Favorit kommt!" else "$n Favoriten kommen!" },
     favoritesSummary = { total, soon -> "$total Gerichte · $soon kommen bald" },
     timesEaten = { n -> "${n}× erlebt" },
     lastEaten = { ago -> "zuletzt $ago" },
@@ -337,6 +338,7 @@ val StringsDe = Strings(
     weeksAgo = { w -> if (w == 1) "vor 1 Woche" else "vor $w Wochen" },
     monthsAgo = { m -> if (m == 1) "vor 1 Monat" else "vor $m Monaten" },
     recently = "kürzlich",
+    soon = "demnächst",
     photoAdd = "Foto hinzufügen",
     photoFromGuests = "Foto von Gästen",
     photoAiGenerated = "KI-generiertes Bild",
@@ -529,6 +531,7 @@ val StringsEn = Strings(
     weeksAgo = { w -> if (w == 1) "1 week ago" else "$w weeks ago" },
     monthsAgo = { m -> if (m == 1) "1 month ago" else "$m months ago" },
     recently = "recently",
+    soon = "soon",
     photoAdd = "Add photo",
     photoFromGuests = "Photo by guests",
     photoAiGenerated = "AI-generated image",

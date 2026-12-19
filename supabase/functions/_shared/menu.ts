@@ -367,13 +367,17 @@ export interface PhotoItem {
  * MenuStructure.counterOptions(…, De) — "<title> mit <sides>", then the
  * alternatives — because the photo path is derived from the name.
  */
-export function photoItemsOf(meal: {
-  course: string | null;
-  clean_title: string | null;
-  title: string;
-  sides: string[] | null;
-  alternatives: string[] | null;
-}): PhotoItem[] {
+export function photoItemsOf(
+  meal: {
+    course: string | null;
+    clean_title: string | null;
+    title: string;
+    sides: string[] | null;
+    alternatives: string[] | null;
+  },
+  /** The serving's counter (meal_dates.category): a [isCombinedDish] has no sides. */
+  category = '',
+): PhotoItem[] {
   const title = (meal.clean_title?.trim() || meal.title.replace(/\s*\([^)]*\)/g, '')).trim();
   const sides = meal.sides ?? [];
   switch (meal.course) {
@@ -389,12 +393,23 @@ export function photoItemsOf(meal: {
         .map((name) => ({ name, course: course ?? (/salat|slaw|salad/i.test(name) ? 'salad' : 'side') }));
     }
     default:
-      // A weighed buffet lists what's on it (pastas, sauces), not sides.
-      if (isWeighedBuffet(title)) return [];
+      // A weighed buffet lists what's on it (pastas, sauces), not sides;
+      // a Frittenchef plate lists its topping.
+      if (isWeighedBuffet(title) || isCombinedDish(category)) return [];
       // "Kartoffelpüree mit Röstzwiebeln oder Bulgur mit Quinoa" offers two sides.
       return sides.flatMap((side) => side.split(/\s+oder\s+/)).filter(isRealSide)
         .map((name) => ({ name, course: /salat|slaw|salad/i.test(name) ? 'salad' : 'side' }));
   }
+}
+
+/**
+ * One plate, whatever essen2 lists: the Frittenchef's "Pommes Cajunstyle" comes
+ * with "Pulled Pork mit Sauce Hollandaise … oder veganer Sojabolognese …" on
+ * top, a choice of topping rather than sides to take on their own. By the
+ * counter (meal_dates.category, "Frittenchef ZM"). Mirrors MenuStructure.isCombinedDish.
+ */
+export function isCombinedDish(category: string | null | undefined): boolean {
+  return /fritten/i.test(category ?? '');
 }
 
 /** Pasta-/Salatbuffet, priced per 100 g. Mirrors MenuStructure.isPricedPer100g. */

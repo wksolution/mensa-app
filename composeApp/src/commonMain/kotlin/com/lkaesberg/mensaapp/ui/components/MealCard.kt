@@ -102,11 +102,12 @@ fun MealCard(
     // dish's page and in the sides section below the dishes.
     val sidesLine = remember(mealDate.meals, sidesText, favoriteSides) {
         val german = mealDate.meals?.sidesFor(Locale.De).orEmpty().ifEmpty { enriched.sides }
-        val isBuffet = MenuStructure.isPricedPer100g(mealDate) // a buffet's items aren't sides
+        // A buffet's items and a Frittenchef topping aren't sides.
+        val separable = MenuStructure.hasSeparableSides(mealDate)
         val parts = sidesText.mapIndexed { i, shown ->
             // Kinds and favourites go by the German names.
             val de = if (german.size == sidesText.size) german[i] else shown
-            val real = !isBuffet && MenuStructure.sideChoices(de).isNotEmpty()
+            val real = separable && MenuStructure.sideChoices(de).isNotEmpty()
             Triple(shown, real, real && favoriteSides.containsSide(de))
         }
         parts.filter { it.second } + parts.filterNot { it.second }

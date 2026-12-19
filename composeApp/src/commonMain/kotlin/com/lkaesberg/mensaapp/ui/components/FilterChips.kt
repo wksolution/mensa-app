@@ -21,14 +21,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.lkaesberg.mensaapp.i18n.LocalStrings
+import com.lkaesberg.mensaapp.ui.DietColors
 import com.lkaesberg.mensaapp.ui.MensaTheme
 
-private val FILTER_KINDS = listOf(
-    "vegan" to "Vegan",
-    "vegetarisch" to "Vegetarisch",
-    "fleisch" to "Fleisch",
-    "fisch" to "Fisch",
-)
+private val FILTER_KINDS = listOf("vegan", "vegetarisch", "fleisch", "fisch")
 
 /**
  * The diet filters, side by side across the full width: every chip as wide as
@@ -42,12 +39,14 @@ fun FilterChipsRow(
     modifier: Modifier = Modifier,
 ) {
     val palette = MensaTheme.palette
+    val strings = LocalStrings.current
     BoxWithConstraints(modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         // A narrow phone gets the same four chips a size smaller.
         val compact = maxWidth < 330.dp
         Layout(
             content = {
-                FILTER_KINDS.forEach { (kind, label) ->
+                FILTER_KINDS.forEach { kind ->
+                    val label = DietColors.longLabel(kind, strings)
                     val isOn = kind in selected
                     val bg = if (isOn) palette.forest else palette.surface
                     val fg = if (isOn) palette.onAccent else palette.ink

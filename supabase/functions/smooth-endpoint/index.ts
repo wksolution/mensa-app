@@ -196,7 +196,7 @@ async function loadMissingSides(limit: number): Promise<PhotoItem[]> {
   const [from, to] = upcomingRange();
   const { data, error } = await supabase
     .from('meal_dates')
-    .select('served_on, meals(title, clean_title, course, sides, alternatives)')
+    .select('served_on, category, meals(title, clean_title, course, sides, alternatives)')
     .gte('served_on', from)
     .lte('served_on', to)
     .is('deactivated_at', null);
@@ -205,7 +205,7 @@ async function loadMissingSides(limit: number): Promise<PhotoItem[]> {
   const seen = new Map<string, { item: PhotoItem; first: string; count: number }>();
   for (const row of (data ?? []) as any[]) {
     if (!row.meals) continue;
-    for (const item of photoItemsOf(row.meals)) {
+    for (const item of photoItemsOf(row.meals, row.category)) {
       const file = sideImageFile(item.name);
       const s = seen.get(file);
       if (!s) seen.set(file, { item, first: row.served_on, count: 1 });

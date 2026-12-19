@@ -8,6 +8,7 @@ import {
   isNonDishEntry,
   isRealSide,
   parseAccompaniments,
+  isCombinedDish,
   photoItemsOf,
   sideImageFile,
   withoutMenuLabel,
@@ -200,6 +201,14 @@ Deno.test('photoItemsOf: counter options, real sides of a main, dessert options'
     photoItemsOf({ course: 'main', clean_title: 'Pastabuffet', title: 'Pastabuffet', sides: ['Spaghetti', 'Spinatnudeln'], alternatives: [] }),
     [],
   );
+  // A Frittenchef plate's topping is part of the dish (Zentralmensa, 2027-01-11).
+  const fritten = {
+    course: 'main', clean_title: 'Pommes Cajunstyle', title: 'Pommes Cajunstyle (3)', alternatives: [],
+    sides: ['Pulled Pork mit Sauce Hollandaise und gebratenem Blumenkohl oder veganer Sojabolognese und veganem Gouda'],
+  };
+  assertEquals(photoItemsOf(fritten, 'Frittenchef ZM'), []);
+  assertEquals(isCombinedDish('Frittenchef ZM'), true);
+  assertEquals(isCombinedDish('Menü'), false);
 });
 
 // Cases seen on 2026-11-26.

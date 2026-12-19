@@ -245,7 +245,7 @@ fun MealDetailScreen(
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text(
-                            text = "${MenuStructure.displayCategory(target.category).uppercase()} · ${if ((target.mealPeriod ?: "lunch").lowercase() == "afternoon") "NACHMITTAG" else "MITTAG"}",
+                            text = "${MenuStructure.displayCategory(target.category).uppercase()} · ${(if ((target.mealPeriod ?: "lunch").lowercase() == "afternoon") LocalStrings.current.periodAfternoon else LocalStrings.current.periodLunch).uppercase()}",
                             color = palette.onAccent,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
@@ -317,7 +317,7 @@ fun MealDetailScreen(
                         Text(
                             text = (if (LocalAppLocale.current == com.lkaesberg.mensaapp.data.Locale.De)
                                 "Zuletzt serviert "
-                            else "Last served ") + relativeAgo(today, lastServed),
+                            else "Last served ") + relativeAgo(today, lastServed, LocalStrings.current),
                             color = palette.sub,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
@@ -393,7 +393,7 @@ fun MealDetailScreen(
                         ) {
                             DietPip(kind = kind, size = 14.dp)
                             Text(
-                                text = com.lkaesberg.mensaapp.ui.DietColors.longLabel(kind),
+                                text = com.lkaesberg.mensaapp.ui.DietColors.longLabel(kind, LocalStrings.current),
                                 color = palette.forestDark,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -432,6 +432,10 @@ fun MealDetailScreen(
                 // lined up by position when the English list has the same length.
                 // A buffet lists what's on it — not sides to pick, so no stars there.
                 val isBuffet = MenuStructure.isPricedPer100g(target)
+                // A Frittenchef plate: what it lists is the choice of topping, one dish
+                // with the fries. A row per option, but no stars and no side pictures.
+                val combined = MenuStructure.isCombinedDish(target)
+                val separable = !isBuffet && !combined
                 val shown = target.meals?.sidesFor(locale).orEmpty().ifEmpty { enriched.sides }
                 val german = target.meals?.sidesFor(Locale.De).orEmpty().ifEmpty { enriched.sides }
                 // A choice ("Maisgemüse oder Bohnensalat mit Schmand") is a row per
@@ -451,12 +455,12 @@ fun MealDetailScreen(
                     }
                 }
                 BulletList(
-                    label = strings.sides,
+                    label = if (combined) strings.counterOptions else strings.sides,
                     entries = rows.map { it.text },
-                    favoriteKeys = rows.map { row -> row.german.takeIf { !isBuffet && MenuStructure.isRealSide(it) } },
+                    favoriteKeys = rows.map { row -> row.german.takeIf { separable && MenuStructure.isRealSide(it) } },
                     favoriteSides = sideFavorites,
                     onToggleFavorite = { state.favoritesManager.toggleSideFavorite(it) },
-                    pictures = rows.map { if (isBuffet) emptyList() else MenuStructure.sideChoices(it.german) },
+                    pictures = rows.map { if (separable) MenuStructure.sideChoices(it.german) else emptyList() },
                     sidePhotos = sidePhotos,
                     openableSides = openableSides,
                     onOpenSide = { key -> servedOn?.let { onOpenSide(it.toString(), key) } },

@@ -157,13 +157,13 @@ async function sideSubject(name: string): Promise<Subject | null> {
   const file = sideImageFile(name);
   const { data, error } = await supabase
     .from('meal_dates')
-    .select('id, meals(title, clean_title, course, sides, alternatives)')
+    .select('id, category, meals(title, clean_title, course, sides, alternatives)')
     .gte('served_on', berlinDate(1))
     .lte('served_on', berlinDate(0));
   if (error) throw error;
   for (const row of (data ?? []) as any[]) {
     if (!row.meals) continue;
-    const item = photoItemsOf(row.meals).find((it) => sideImageFile(it.name) === file);
+    const item = photoItemsOf(row.meals, row.category).find((it) => sideImageFile(it.name) === file);
     if (!item) continue;
     const key = file.replace(/\.jpg$/, '');
     return {

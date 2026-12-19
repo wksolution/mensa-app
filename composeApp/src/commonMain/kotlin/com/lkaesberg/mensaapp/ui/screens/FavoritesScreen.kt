@@ -81,7 +81,9 @@ fun FavoritesScreen(
                 normalizeFavoriteKey(key) == favNorm ||
                     normalizeFavoriteKey(md.meals?.title ?: "") == favNorm
             }
-            val mostRecent = history.firstOrNull(matches)
+            // Only servings up to today: the history reaches into the weeks already planned.
+            val eaten = history.filter { it.servedOn <= today.toString() && matches(it) }
+            val mostRecent = eaten.firstOrNull()
             // Find the closest upcoming match across every canteen.
             val nextOccurrence = upcomingMap.entries
                 .flatMap { (canteenAndDate, meals) ->
@@ -95,7 +97,7 @@ fun FavoritesScreen(
                 .firstOrNull()
             FavoriteRow(
                 title = fav,
-                count = history.count(matches),
+                count = eaten.size,
                 mostRecent = mostRecent,
                 next = nextOccurrence,
             )
@@ -204,7 +206,7 @@ fun FavoritesScreen(
                             }
                             Text(
                                 text = s.timesEaten(f.count) + (f.mostRecent?.servedOn?.let {
-                                    runCatching { LocalDate.parse(it) }.getOrNull()?.let { d -> " · " + s.lastEaten(relativeAgo(today, d)) }
+                                    runCatching { LocalDate.parse(it) }.getOrNull()?.let { d -> " · " + s.lastEaten(relativeAgo(today, d, s)) }
                                 } ?: ""),
                                 color = palette.sub,
                                 fontSize = 10.sp,

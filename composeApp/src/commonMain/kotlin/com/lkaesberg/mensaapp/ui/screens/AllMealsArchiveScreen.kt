@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lkaesberg.mensaapp.MealsAppState
 import com.lkaesberg.mensaapp.data.MealEnrichment
+import com.lkaesberg.mensaapp.i18n.Strings
+import com.lkaesberg.mensaapp.i18n.StringsDe
 import com.lkaesberg.mensaapp.ui.MensaTheme
 import com.lkaesberg.mensaapp.ui.components.DietPip
 import com.lkaesberg.mensaapp.ui.components.Plate
@@ -248,16 +250,19 @@ private data class ArchiveItem(
     val md: com.lkaesberg.mensaapp.MealDate,
 )
 
-internal fun relativeAgo(today: LocalDate, target: LocalDate): String {
+/**
+ * "vor 2 Wochen" / "2 weeks ago", lowercase so it follows "zuletzt" / "last".
+ * German unless [s] says otherwise: the archive and stats screens are German only.
+ */
+internal fun relativeAgo(today: LocalDate, target: LocalDate, s: Strings = StringsDe): String {
     val diff = (today.toEpochDays() - target.toEpochDays()).toInt()
     return when {
-        diff < 0 -> "demnächst"  // future — shouldn't happen for past-only history but safe
-        diff == 0 -> "heute"
-        diff == 1 -> "gestern"
-        diff < 7 -> "vor $diff Tagen"
-        diff < 14 -> "vor 1 Woche"
-        diff < 30 -> "vor ${diff / 7} Wochen"
-        diff < 60 -> "vor 1 Monat"
-        else -> "vor ${diff / 30} Monaten"
+        diff < 0 -> s.soon // future — shouldn't happen for past-only history but safe
+        diff == 0 -> s.today.lowercase()
+        diff == 1 -> s.yesterday.lowercase()
+        diff < 7 -> s.daysAgo(diff)
+        diff < 30 -> s.weeksAgo(diff / 7)
+        diff < 60 -> s.monthsAgo(1)
+        else -> s.monthsAgo(diff / 30)
     }
 }

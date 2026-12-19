@@ -1,5 +1,6 @@
 package com.lkaesberg.mensaapp.ui.screens
 
+import com.lkaesberg.mensaapp.i18n.LocalStrings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -163,7 +164,7 @@ fun SearchScreen(
                 ) {
                     DietPip(kind = kind, size = 13.dp)
                     Text(
-                        text = com.lkaesberg.mensaapp.ui.DietColors.longLabel(kind),
+                        text = com.lkaesberg.mensaapp.ui.DietColors.longLabel(kind, LocalStrings.current),
                         color = if (active) palette.onAccent else palette.ink,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,

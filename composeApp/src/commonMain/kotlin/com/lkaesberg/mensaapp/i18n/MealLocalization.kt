@@ -12,8 +12,21 @@ import com.lkaesberg.mensaapp.data.MenuStructure
  * never empty.
  */
 fun Meal.titleFor(locale: Locale): String =
-    if (locale == Locale.En && !titleEn.isNullOrBlank()) titleEn
+    if (locale == Locale.En && !titleEn.isNullOrBlank()) cleanEnglishTitle(titleEn)
     else cleanTitle?.takeIf { it.isNotBlank() } ?: title
+
+private val parenthesised = Regex("""\s*\([^)]*\)""")
+private val spaces = Regex("""\s+""")
+
+/**
+ * The English title as upstream sends it is "whole grain spaghetti (a.1,a)":
+ * without the codes, as clean_title is for German (stripAllergenParens in
+ * supabase/functions/_shared/text.ts), and with a capital first letter.
+ */
+internal fun cleanEnglishTitle(raw: String): String =
+    raw.replace(parenthesised, "").replace(spaces, " ").trim()
+        .replaceFirstChar { it.uppercase() }
+        .ifEmpty { raw }
 
 fun Meal.descriptionFor(locale: Locale): String =
     if (locale == Locale.En && !descriptionEn.isNullOrBlank()) descriptionEn
