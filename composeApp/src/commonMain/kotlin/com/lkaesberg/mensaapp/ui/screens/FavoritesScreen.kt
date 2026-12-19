@@ -1,5 +1,9 @@
 package com.lkaesberg.mensaapp.ui.screens
 
+import androidx.compose.ui.text.style.TextOverflow
+import com.lkaesberg.mensaapp.i18n.titleFor
+import com.lkaesberg.mensaapp.data.Locale
+import com.lkaesberg.mensaapp.i18n.LocalAppLocale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,8 +76,9 @@ fun FavoritesScreen(
     }
 
     val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
+    val locale = LocalAppLocale.current
 
-    val favorites = remember(favoriteIds, upcomingMap, history) {
+    val favorites = remember(favoriteIds, upcomingMap, history, locale) {
         favoriteIds.map { fav ->
             val favNorm = normalizeFavoriteKey(fav)
             val matches: (MealDate) -> Boolean = { md ->
@@ -97,6 +102,9 @@ fun FavoritesScreen(
                 .firstOrNull()
             FavoriteRow(
                 title = fav,
+                // Favourites are kept by their German name; in English, the dish's English title.
+                shown = if (locale == Locale.De) fav
+                else (nextOccurrence?.third?.meals ?: mostRecent?.meals)?.titleFor(locale) ?: fav,
                 count = eaten.size,
                 mostRecent = mostRecent,
                 next = nextOccurrence,
@@ -104,14 +112,17 @@ fun FavoritesScreen(
         }
     }
     // Favourite sides and desserts with their next day on any plan.
-    val sideRows = remember(sideFavorites, upcomingMap) {
+    val sideRows = remember(sideFavorites, upcomingMap, locale) {
         val byDay = upcomingMap.entries
             .filter { it.key.second >= today }
             .sortedBy { it.key.second }
             .map { (canteenAndDate, meals) -> canteenAndDate to MenuStructure.pickableItems(meals) }
         sideFavorites.sortedBy { it.lowercase() }.map { name ->
             val key = normalizeFavoriteKey(name)
-            name to byDay.firstOrNull { (_, sides) -> key in sides }?.first
+            val next = byDay.firstOrNull { (_, sides) -> key in sides }?.first
+            val shown = if (locale == Locale.De || next == null) name
+            else MenuStructure.englishNames(upcomingMap[next].orEmpty())[name.trim().lowercase()] ?: name
+            SideFavoriteRow(name, shown, next)
         }
     }
     val upcoming = favorites.count {
@@ -145,8 +156,8 @@ fun FavoritesScreen(
             ) {
                 Text(s.nextThreeDays, color = palette.onAccent.copy(alpha = 0.85f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text(s.favsArrivingSoon(upcoming), color = palette.onAccent, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp)
-                val sample = favorites.filter { it.next != null }.take(3).joinToString(" · ") { it.title.take(20) }
-                Text(sample, color = palette.onAccent.copy(alpha = 0.9f), fontSize = 11.sp)
+                val sample = favorites.filter { it.next != null }.take(3).joinToString(" · ") { it.shown }
+                Text(sample, color = palette.onAccent.copy(alpha = 0.9f), fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         if (favorites.isEmpty() && sideRows.isEmpty()) {
@@ -188,7 +199,7 @@ fun FavoritesScreen(
                     ) {
                         Plate(meal = f.mostRecent?.meals ?: f.next?.third?.meals, size = 60.dp, radius = 12.dp)
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(f.title, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                            Text(f.shown, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Row(
                                 modifier = Modifier.padding(top = 3.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -221,7 +232,7 @@ fun FavoritesScreen(
                     item(key = "sides-header") {
                         MenuSectionHeader(label = s.favoriteSidesAndDesserts)
                     }
-                    items(sideRows, key = { "side-${it.first}" }) { (name, next) ->
+                    items(sideRows, key = { "side-${it.name}" }) { (name, shown, next) ->
                         val nextLabel = next?.let { (canteen, date) ->
                             val diff = (date.toEpochDays() - today.toEpochDays()).toInt()
                             val day = when (diff) {
@@ -247,7 +258,7 @@ fun FavoritesScreen(
                                 guestPath = sidePhotos[MenuStructure.sideKey(name)]?.firstOrNull(),
                             )
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(name, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text(shown, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                 Row(
                                     modifier = Modifier.padding(top = 3.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -275,8 +286,11 @@ fun FavoritesScreen(
     }
 }
 
+private data class SideFavoriteRow(val name: String, val shown: String, val next: Pair<Canteen, LocalDate>?)
+
 private data class FavoriteRow(
     val title: String,
+    val shown: String,
     val count: Int,
     val mostRecent: MealDate?,
     val next: Triple<Canteen, LocalDate, MealDate>?,

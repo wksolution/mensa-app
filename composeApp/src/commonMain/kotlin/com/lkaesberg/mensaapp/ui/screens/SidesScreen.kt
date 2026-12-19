@@ -1,5 +1,7 @@
 package com.lkaesberg.mensaapp.ui.screens
 
+import com.lkaesberg.mensaapp.data.Locale
+import com.lkaesberg.mensaapp.i18n.LocalAppLocale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,9 +73,13 @@ fun SidesScreen(
     val canteen by state.selectedCanteen.collectAsState()
     val userRole by state.userRole.collectAsState()
     val day = remember(date) { runCatching { LocalDate.parse(date) }.getOrNull() }
-    val groups = remember(mealsByDate, day, s, desserts) {
+    val locale = LocalAppLocale.current
+    val groups = remember(mealsByDate, day, s, desserts, locale) {
         val meals = day?.let { mealsByDate[it] }.orEmpty()
-        if (desserts) MenuStructure.dessertBoard(meals) else MenuStructure.sideBoard(meals) { s.sideKindLabel(it) }
+        if (desserts) MenuStructure.dessertBoard(meals, locale) else MenuStructure.sideBoard(meals, locale) { s.sideKindLabel(it) }
+    }
+    val shownNames = remember(mealsByDate, day, locale) {
+        if (locale == Locale.De) emptyMap() else MenuStructure.englishNames(day?.let { mealsByDate[it] }.orEmpty())
     }
     val dayLabel = day?.let {
         "${s.weekdaysLong[(it.dayOfWeek.isoDayNumber - 1).coerceIn(0, 6)]}, ${it.dayOfMonth}. ${s.monthsShort[(it.monthNumber - 1).coerceIn(0, 11)]}"
@@ -143,6 +149,7 @@ fun SidesScreen(
                             val key = MenuStructure.sideKey(name)
                             SideRow(
                                 name = name,
+                                label = shownNames[name.trim().lowercase()] ?: name,
                                 guestPaths = sidePhotos[key].orEmpty(),
                                 isFavorite = sideFavorites.containsSide(name),
                                 onToggleFavorite = { state.favoritesManager.toggleSideFavorite(name) },
@@ -159,6 +166,7 @@ fun SidesScreen(
 @Composable
 private fun SideRow(
     name: String,
+    label: String,
     guestPaths: List<String>,
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
@@ -174,7 +182,7 @@ private fun SideRow(
         SidePhoto(name = name, modifier = Modifier.size(80.dp), radius = 12.dp, guestPath = guestPaths.firstOrNull())
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = name,
+                text = label,
                 color = palette.ink,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,

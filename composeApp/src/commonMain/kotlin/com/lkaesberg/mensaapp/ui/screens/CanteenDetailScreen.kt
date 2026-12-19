@@ -1,5 +1,8 @@
 package com.lkaesberg.mensaapp.ui.screens
 
+import com.lkaesberg.mensaapp.i18n.titleFor
+import com.lkaesberg.mensaapp.i18n.roleShort
+import com.lkaesberg.mensaapp.i18n.LocalStrings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -83,7 +86,7 @@ fun CanteenDetailScreen(
 
     if (info == null) {
         Box(modifier = Modifier.fillMaxSize().background(palette.paper), contentAlignment = Alignment.Center) {
-            Text("Mensa nicht gefunden.", color = palette.ink)
+            Text(LocalStrings.current.canteenNotFound, color = palette.ink)
         }
         return
     }
@@ -124,7 +127,7 @@ fun CanteenDetailScreen(
                         .padding(horizontal = 16.dp, vertical = 14.dp)
                 ) {
                     Text(
-                        text = "STANDORT · ZENTRALCAMPUS",
+                        text = LocalStrings.current.locationCampus,
                         color = Color.White.copy(alpha = 0.85f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
@@ -161,11 +164,11 @@ fun CanteenDetailScreen(
                     .padding(14.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
             ) {
-                StatusCell("STATUS", if (isOpen) "Offen" else "Geschlossen", if (isOpen) palette.open else palette.closed, dot = true)
+                StatusCell(LocalStrings.current.statusLabel, if (isOpen) LocalStrings.current.openLabel else LocalStrings.current.closedLabel, if (isOpen) palette.open else palette.closed, dot = true)
                 CellDivider()
-                StatusCell("SCHLIESST", canteen?.let { state.closesAt(it) } ?: "—", palette.ink)
+                StatusCell(LocalStrings.current.closesLabel, canteen?.let { state.closesAt(it) } ?: "—", palette.ink)
                 CellDivider()
-                StatusCell("HEUTE", "${todaysMeals.size} Gerichte", palette.forestDark)
+                StatusCell(LocalStrings.current.today.uppercase(), LocalStrings.current.dishesCount(todaysMeals.size), palette.forestDark)
             }
         }
         // Live "Auslastung" snapshot from /api/frequenz. Only shown while
@@ -198,7 +201,7 @@ fun CanteenDetailScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(Icons.Filled.Schedule, null, tint = palette.forest, modifier = Modifier.size(14.dp))
-                    Text("Öffnungszeiten", color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(LocalStrings.current.openingHours, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(8.dp))
                 val labels = com.lkaesberg.mensaapp.i18n.LocalStrings.current.weekdaysShort
@@ -246,7 +249,7 @@ fun CanteenDetailScreen(
                         .border(1.dp, palette.hair, RoundedCornerShape(14.dp))
                         .padding(14.dp)
                 ) {
-                    Text("Preise", color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(LocalStrings.current.priceTable, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(10.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
@@ -255,7 +258,7 @@ fun CanteenDetailScreen(
                         UserRole.entries.forEach { role ->
                             val isActive = role == userRole
                             Text(
-                                text = role.shortLabel,
+                                text = LocalStrings.current.roleShort(role),
                                 color = if (isActive) palette.forestDark else palette.sub,
                                 fontSize = 11.sp,
                                 fontWeight = if (isActive) FontWeight.ExtraBold else FontWeight.SemiBold,
@@ -298,7 +301,7 @@ fun CanteenDetailScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Heute auf dem Plan", color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(LocalStrings.current.todayOnPlan, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("${todaysMeals.size} ›", color = palette.forest, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
@@ -317,9 +320,10 @@ fun CanteenDetailScreen(
             ) {
                 Plate(meal = md.meals, size = 48.dp, radius = 10.dp)
                 Column(modifier = Modifier.weight(1f)) {
-                    Eyebrow(text = MenuStructure.displayCategory(md.category))
+                    Eyebrow(text = MenuStructure.displayCategory(md.category, com.lkaesberg.mensaapp.i18n.LocalAppLocale.current))
                     Text(
-                        text = enr.cleanTitle.ifBlank { md.meals?.title.orEmpty() },
+                        text = md.meals?.titleFor(com.lkaesberg.mensaapp.i18n.LocalAppLocale.current)?.takeIf { it.isNotBlank() }
+                            ?: enr.cleanTitle.ifBlank { md.meals?.title.orEmpty() },
                         color = palette.ink,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,

@@ -69,7 +69,7 @@ fun CounterCard(
     }
     val favorites = remember(german, favoriteSides) { german.map { favoriteSides.containsSide(it) } }
     OptionsCard(
-        label = MenuStructure.displayCategory(mealDate.category),
+        label = MenuStructure.displayCategory(mealDate.category, com.lkaesberg.mensaapp.i18n.LocalAppLocale.current),
         options = options,
         pictures = german,
         favorites = favorites,
@@ -99,10 +99,12 @@ fun SideGroupCard(
     takenOff: Boolean = false,
     /** Guest photos by [MenuStructure.sideKey]; the newest replaces the generated picture. */
     sidePhotos: Map<String, List<String>> = emptyMap(),
+    /** What to show for a German name ([MenuStructure.englishNames]); the German name where it has none. */
+    shownNames: Map<String, String> = emptyMap(),
 ) {
     OptionsCard(
         label = group.label,
-        options = group.items,
+        options = group.items.map { shownNames[it.trim().lowercase()] ?: it },
         pictures = group.items,
         favorites = group.items.map { favoriteSides.containsSide(it) },
         priceText = priceText,

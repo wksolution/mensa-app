@@ -134,7 +134,7 @@ fun CanteenPickerScreen(
                             )
                             if (isActive) {
                                 Text(
-                                    text = "AKTIV",
+                                    text = LocalStrings.current.activeLabel,
                                     color = palette.forestDark,
                                     fontSize = 9.sp,
                                     fontWeight = FontWeight.Bold,
@@ -153,7 +153,7 @@ fun CanteenPickerScreen(
                         ) {
                             Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(if (isOpen) palette.open else palette.closed))
                             Text(
-                                text = if (isOpen) "${if (s.openLabel == "Open") "until" else "bis"} ${state.closesAt(canteen)}" else s.closedLabel.lowercase(),
+                                text = if (isOpen) "${s.until} ${state.closesAt(canteen)}" else s.closedLabel.lowercase(),
                                 color = if (isOpen) palette.open else palette.closed,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,

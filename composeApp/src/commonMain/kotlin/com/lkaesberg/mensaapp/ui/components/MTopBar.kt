@@ -1,5 +1,6 @@
 package com.lkaesberg.mensaapp.ui.components
 
+import com.lkaesberg.mensaapp.i18n.LocalStrings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -57,7 +58,7 @@ fun MTopBar(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Zurück",
+                        contentDescription = LocalStrings.current.back,
                         tint = palette.forestDark,
                     )
                 }

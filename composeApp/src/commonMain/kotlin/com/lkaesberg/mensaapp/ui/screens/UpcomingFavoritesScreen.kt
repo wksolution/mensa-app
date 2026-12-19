@@ -261,7 +261,7 @@ private fun UpcomingFavoriteRow(
                 if (md.category.isNotBlank()) {
                     Text("·", color = palette.sub, fontSize = 11.sp)
                     Text(
-                        text = MenuStructure.displayCategory(md.category),
+                        text = MenuStructure.displayCategory(md.category, com.lkaesberg.mensaapp.i18n.LocalAppLocale.current),
                         color = palette.sub,
                         fontSize = 11.sp,
                     )

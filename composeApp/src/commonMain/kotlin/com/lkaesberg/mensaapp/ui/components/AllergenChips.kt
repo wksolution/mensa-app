@@ -1,5 +1,6 @@
 package com.lkaesberg.mensaapp.ui.components
 
+import com.lkaesberg.mensaapp.i18n.LocalAppLocale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.padding
@@ -14,7 +15,7 @@ import androidx.compose.ui.unit.sp
 import com.lkaesberg.mensaapp.data.MealEnrichment
 import com.lkaesberg.mensaapp.ui.MensaTheme
 
-/** Pill row displaying allergen + additive labels in human-readable German. */
+/** Pill row displaying allergen + additive labels in the app's language. */
 @Composable
 fun AllergenChips(
     allergens: List<String>,
@@ -22,17 +23,18 @@ fun AllergenChips(
     modifier: Modifier = Modifier,
 ) {
     val palette = MensaTheme.palette
+    val locale = LocalAppLocale.current
     androidx.compose.foundation.layout.FlowRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         allergens.forEach { code ->
-            val label = MealEnrichment.allergenLabels[code.lowercase()] ?: code
+            val label = MealEnrichment.allergenLabel(code, locale)
             ChipText(label, palette.mossLight, palette.forestDark)
         }
         additives.forEach { code ->
-            val label = MealEnrichment.additiveLabels[code] ?: code
+            val label = MealEnrichment.additiveLabel(code, locale)
             ChipText(label, palette.amberLight, palette.amberDark)
         }
     }

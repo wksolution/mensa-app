@@ -127,8 +127,31 @@ object MenuStructure {
     private val noiseTokens = setOf("mat", "zm", "zentralmensa", "hawk", "cgin", "turm-menü", "kombi", "hk", "kon")
     private val whitespace = Regex("""\s+""")
 
-    /** "Nds-Menü MaT Turm-Menü Vegetarisch Kombi" → "Nds-Menü · Vegetarisch". */
-    fun displayCategory(raw: String): String {
+    /**
+     * German words in counter names, in English. Names of their own (Teppan
+     * Yaki, CampusCurry, Natürlich Fit, Turm, Leinetaler) stay as they are.
+     */
+    private val categoryWordsEn = mapOf(
+        "menü" to "Menu", "nds-menü" to "Nds-Menu",
+        "vegetarisch" to "Vegetarian", "eintopf" to "Stew", "spezial" to "Special",
+        "süß" to "Sweet", "salat" to "Salad", "beilage" to "Side", "beilagen" to "Sides",
+        "gemüsebeilage" to "Vegetable side", "stärkebeilage" to "Starch side",
+        "dessertbuffet" to "Dessert buffet", "pizzaschnitte" to "Pizza slice",
+        "strohschwein" to "Pasture pork", "bauernrind" to "Farm beef",
+        "aktion" to "Offer", "abends" to "Evening",
+    )
+
+    /**
+     * "Nds-Menü MaT Turm-Menü Vegetarisch Kombi" → "Nds-Menü · Vegetarisch",
+     * in English "Nds-Menu · Vegetarian".
+     */
+    fun displayCategory(raw: String, locale: Locale = Locale.De): String {
+        val shown = displayCategoryDe(raw)
+        if (locale == Locale.De) return shown
+        return shown.split(" ").joinToString(" ") { word -> categoryWordsEn[word.lowercase()] ?: word }
+    }
+
+    private fun displayCategoryDe(raw: String): String {
         val tokens = raw
             .replace("Bistro HAWK", " ", ignoreCase = true)
             .replace("Beats&Bites", "Beats & Bites", ignoreCase = true)
@@ -259,7 +282,7 @@ object MenuStructure {
      * CGiN (no side counters) they form the groups, labelled by [label].
      * German names: photos and favourites are keyed by them.
      */
-    fun sideBoard(meals: List<MealDate>, label: (SideKind) -> String): List<SideGroup> {
+    fun sideBoard(meals: List<MealDate>, locale: Locale = Locale.De, label: (SideKind) -> String): List<SideGroup> {
         val counters = meals
             .filter { sectionOf(it) == MenuSection.Sides }
             .map { md ->
@@ -267,7 +290,7 @@ object MenuStructure {
                 // before 2026-11-26 could still carry one) doesn't belong in the list.
                 val options = counterOptions(md, Locale.De)
                 val items = options.take(1) + options.drop(1).filter { isRealSide(it) }
-                SideGroup(displayCategory(md.category), counterKind(md), md, items)
+                SideGroup(displayCategory(md.category, locale), counterKind(md), md, items)
             }
         val listed = counters.flatMapTo(HashSet()) { g -> g.items.map { it.lowercase() } }
         val fromMenus = menuSides(meals).filter { it.lowercase() !in listed }.groupBy { sideKind(it) }
@@ -283,9 +306,38 @@ object MenuStructure {
     }
 
     /** The day's dessert counters with all their options (German names, like [sideBoard]). */
-    fun dessertBoard(meals: List<MealDate>): List<SideGroup> = meals
+    fun dessertBoard(meals: List<MealDate>, locale: Locale = Locale.De): List<SideGroup> = meals
         .filter { sectionOf(it) == MenuSection.Desserts }
-        .map { SideGroup(displayCategory(it.category), SideKind.Dessert, it, counterOptions(it, Locale.De)) }
+        .map { SideGroup(displayCategory(it.category, locale), SideKind.Dessert, it, counterOptions(it, Locale.De)) }
+
+    /**
+     * The English name of each German side and dessert name on a day, keyed
+     * by the German name in lower case. Upstream sends the English lists in
+     * the same order, so they line up by position — where a list has a
+     * different length, its German names have no English one.
+     */
+    fun englishNames(meals: List<MealDate>): Map<String, String> {
+        val names = HashMap<String, String>()
+        fun put(de: String, en: String) {
+            val key = de.trim().lowercase()
+            if (key.isNotEmpty() && en.isNotBlank() && key !in names) names[key] = en.trim()
+        }
+        fun pair(de: List<String>, en: List<String>) {
+            if (de.size != en.size) return
+            de.zip(en).forEach { (d, e) ->
+                put(d, e)
+                val dParts = choiceParts(d)
+                val eParts = choiceParts(e, Locale.En)
+                if (dParts.size > 1 && dParts.size == eParts.size) dParts.zip(eParts).forEach { (a, b) -> put(a, b) }
+            }
+        }
+        meals.forEach { md ->
+            val meal = md.meals ?: return@forEach
+            pair(meal.sidesFor(Locale.De), meal.sidesFor(Locale.En))
+            pair(counterOptions(md, Locale.De), counterOptions(md, Locale.En))
+        }
+        return names
+    }
 
     /**
      * Every side and dessert you could pick on a day, normalised for

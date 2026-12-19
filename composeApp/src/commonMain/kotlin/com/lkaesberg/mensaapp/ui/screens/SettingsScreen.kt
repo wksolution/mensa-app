@@ -36,6 +36,7 @@ import com.lkaesberg.mensaapp.MealsAppState
 import com.lkaesberg.mensaapp.data.Locale
 import com.lkaesberg.mensaapp.data.UserRole
 import com.lkaesberg.mensaapp.i18n.LocalStrings
+import com.lkaesberg.mensaapp.i18n.roleLong
 import com.lkaesberg.mensaapp.ui.MensaTheme
 import com.lkaesberg.mensaapp.ui.components.PrivacyPolicyLink
 import com.lkaesberg.mensaapp.ui.components.MTopBar
@@ -66,13 +67,14 @@ fun SettingsScreen(
         state.notificationScheduler.setEnabled(notifyFavorites, leadDays, notifyHour)
     }
 
+    val s = LocalStrings.current
     Column(modifier = Modifier.fillMaxSize().background(palette.paper)) {
-        MTopBar(title = LocalStrings.current.settings, onBack = onBack)
+        MTopBar(title = s.settings, onBack = onBack)
         Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-            SectionHeader("PERSON")
+            SectionHeader(s.settingsPersonSection)
             Column(modifier = Modifier.background(palette.surface).padding(16.dp)) {
-                Text("Personenkreis", color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text("Welcher Preis wird hervorgehoben?", color = palette.sub, fontSize = 11.sp)
+                Text(s.settingsPersonGroup, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(s.settingsHighlightedPrice, color = palette.sub, fontSize = 11.sp)
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     UserRole.entries.forEach { option ->
@@ -88,7 +90,7 @@ fun SettingsScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                option.longLabel,
+                                s.roleLong(option),
                                 color = if (active) palette.onAccent else palette.ink,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -98,10 +100,10 @@ fun SettingsScreen(
                 }
             }
 
-            SectionHeader("ERSCHEINUNGSBILD")
+            SectionHeader(s.settingsAppearance.uppercase())
             SettingRow(
-                "Dunkler Modus",
-                if (isDarkMode) "Dunkles Farbschema aktiv" else "Helles Farbschema aktiv",
+                s.settingsDarkMode,
+                if (isDarkMode) s.settingsDarkModeOn else s.settingsDarkModeOff,
                 checked = isDarkMode,
                 last = true,
                 onChange = { onToggleDarkMode() },
@@ -110,7 +112,6 @@ fun SettingsScreen(
             // Sprache / Language picker (DE/EN). Wired to state.locale; changes
             // immediately re-render the whole tree via LocalStrings.
             val locale by state.locale.collectAsState()
-            val s = LocalStrings.current
             SectionHeader(s.settingsLanguage.uppercase())
             Column(modifier = Modifier.background(palette.surface).padding(16.dp)) {
                 Text(s.settingsLanguage, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -140,12 +141,12 @@ fun SettingsScreen(
             }
 
             if (canteens.isNotEmpty()) {
-                SectionHeader("MENSEN")
+                SectionHeader(s.settingsCanteens.uppercase())
                 val sorted = remember(canteens) { canteens.sortedBy { it.name.lowercase() } }
                 sorted.forEachIndexed { i, canteen ->
                     SettingRow(
                         label = canteen.name,
-                        sub = "Im Picker und in Listen anzeigen",
+                        sub = s.settingsCanteensHint,
                         checked = canteen.id !in disabledCanteenIds,
                         last = i == sorted.lastIndex,
                         onChange = { state.setCanteenEnabled(canteen.id, it) },
@@ -155,10 +156,10 @@ fun SettingsScreen(
             }
 
             if (state.notificationScheduler.isSupported()) {
-            SectionHeader("BENACHRICHTIGUNGEN")
+            SectionHeader(s.settingsNotifications.uppercase())
             SettingRow(
-                "Favoriten-Erinnerung",
-                "Push, wenn ein Favorit auf dem Plan steht",
+                s.settingsFavoriteReminder,
+                s.settingsFavoriteReminderHint,
                 checked = notifyFavorites,
                 onChange = { wantsOn ->
                     // Trust the user's intent. Toggle never auto-reverts —
@@ -178,7 +179,7 @@ fun SettingsScreen(
             // instead of leaving the switch on and staying silent.
             if (notifyFavorites && !state.notificationScheduler.isPermitted()) {
                 Text(
-                    text = "Benachrichtigungen sind in den Systemeinstellungen für die App ausgeschaltet – Erinnerungen können nicht angezeigt werden.",
+                    text = s.settingsNotificationsBlocked,
                     color = palette.closed,
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
@@ -187,11 +188,11 @@ fun SettingsScreen(
             }
             DividerLine()
             Column(modifier = Modifier.background(palette.surface).padding(16.dp)) {
-                Text("Voraus-Reichweite", color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text("Wie weit im Voraus erinnern?", color = palette.sub, fontSize = 11.sp)
+                Text(s.settingsLeadDays, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(s.settingsLeadDaysHint, color = palette.sub, fontSize = 11.sp)
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val options = listOf(0 to "Heute", 1 to "Morgen", 3 to "3 Tage", 7 to "Diese Wo")
+                    val options = listOf(0, 1, 3, 7).zip(s.settingsLeadDayOptions)
                     options.forEach { (days, label) ->
                         val active = leadDays == days
                         Box(
@@ -211,8 +212,8 @@ fun SettingsScreen(
             }
             DividerLine()
             Column(modifier = Modifier.background(palette.surface).padding(16.dp)) {
-                Text("Sendezeit", color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text("Tägliche Push um …", color = palette.sub, fontSize = 11.sp)
+                Text(s.settingsHourOfDay, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(s.settingsHourHint, color = palette.sub, fontSize = 11.sp)
                 Spacer(Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -241,8 +242,8 @@ fun SettingsScreen(
             }
             DividerLine()
             SettingRow(
-                "Nur Stamm-Mensa",
-                "Andere Standorte ignorieren",
+                s.settingsOnlyHome,
+                s.settingsOnlyHomeHint,
                 checked = onlyHomeCanteen,
                 last = true,
                 onChange = { onlyHomeCanteen = it; saveAndReschedule() },
@@ -261,22 +262,22 @@ fun SettingsScreen(
                         val favorites = state.favoritesManager.favorites.value
                         when {
                             favorites.isEmpty() -> {
-                                testFeedback = "Du hast noch keine Favoriten. Markiere ein Gericht mit ★."
+                                testFeedback = s.settingsTestNoFavorites
                             }
                             // Already permitted — fire immediately. Skips the
                             // permission round-trip so a granted permission
                             // never gets misreported as "not allowed".
                             state.notificationScheduler.isPermitted() -> {
                                 state.notificationScheduler.runCheckNow()
-                                testFeedback = "Suche läuft. Eine Push erscheint gleich, falls ein Favorit auf dem Plan steht."
+                                testFeedback = s.settingsTestSearching
                             }
                             else -> {
                                 requestNotificationPermission { granted ->
                                     if (granted) {
                                         state.notificationScheduler.runCheckNow()
-                                        testFeedback = "Suche läuft. Eine Push erscheint gleich, falls ein Favorit auf dem Plan steht."
+                                        testFeedback = s.settingsTestSearching
                                     } else {
-                                        testFeedback = "Push nicht erlaubt. Bitte Berechtigung in den App-Einstellungen freigeben."
+                                        testFeedback = s.settingsTestNotAllowed
                                     }
                                 }
                             }
@@ -286,8 +287,8 @@ fun SettingsScreen(
                 contentAlignment = Alignment.CenterStart,
             ) {
                 Column {
-                    Text("Push jetzt prüfen", color = palette.forestDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text("Sendet Erinnerungen für heutige Favoriten-Treffer", color = palette.sub, fontSize = 11.sp)
+                    Text(s.settingsTestNotification, color = palette.forestDark, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text(s.settingsNotificationsHint, color = palette.sub, fontSize = 11.sp)
                     val feedback = testFeedback
                     if (feedback != null) {
                         Spacer(Modifier.height(6.dp))
@@ -297,7 +298,7 @@ fun SettingsScreen(
             }
             } // end notification section
 
-            SectionHeader("RECHTLICHES")
+            SectionHeader(s.settingsLegalSection)
             DividerLine()
             Box(modifier = Modifier.fillMaxWidth().background(palette.surface).padding(horizontal = 14.dp, vertical = 6.dp)) {
                 PrivacyPolicyLink()

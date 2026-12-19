@@ -1,5 +1,6 @@
 package com.lkaesberg.mensaapp.ui.screens
 
+import com.lkaesberg.mensaapp.i18n.LocalStrings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -139,7 +140,7 @@ fun OnboardingScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = palette.forest, contentColor = palette.onAccent),
                     contentPadding = PaddingValues(vertical = 14.dp),
                 ) {
-                    Text("Benachrichtigungen erlauben", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(LocalStrings.current.settingsAllowNotifications, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
                 Spacer(Modifier.height(12.dp))
                 Box(
@@ -148,7 +149,7 @@ fun OnboardingScreen(
                         .clickable { finishOnboarding() },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Ohne Benachrichtigungen fortfahren", color = palette.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(LocalStrings.current.settingsContinueWithoutNotifications, color = palette.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             step == stepCount - 1 -> {
@@ -162,7 +163,7 @@ fun OnboardingScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = palette.forest, contentColor = palette.onAccent),
                     contentPadding = PaddingValues(vertical = 14.dp),
                 ) {
-                    Text("Los geht's", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(LocalStrings.current.onboardingStart, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(
@@ -173,7 +174,7 @@ fun OnboardingScreen(
                     Box(
                         modifier = Modifier.clickable { step -= 1 }.padding(8.dp),
                     ) {
-                        Text("Zurück", color = palette.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(LocalStrings.current.back, color = palette.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -186,7 +187,7 @@ fun OnboardingScreen(
                     colors = ButtonDefaults.buttonColors(containerColor = palette.forest, contentColor = palette.onAccent),
                     contentPadding = PaddingValues(vertical = 14.dp),
                 ) {
-                    Text("Weiter", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(LocalStrings.current.next, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(
@@ -198,7 +199,7 @@ fun OnboardingScreen(
                         Box(
                             modifier = Modifier.clickable { step -= 1 }.padding(8.dp),
                         ) {
-                            Text("Zurück", color = palette.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                            Text(LocalStrings.current.back, color = palette.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     } else {
                         Spacer(Modifier.width(0.dp))
@@ -206,7 +207,7 @@ fun OnboardingScreen(
                     Box(
                         modifier = Modifier.clickable { finishOnboarding() }.padding(8.dp),
                     ) {
-                        Text("Überspringen", color = palette.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(LocalStrings.current.skip, color = palette.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -241,14 +242,14 @@ private fun WelcomeStep(palette: MensaPalette, heroMeals: List<Meal>) {
         Hero(palette, heroMeals)
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Verpasse keinen",
+            text = LocalStrings.current.onboardingTagline,
             color = palette.ink,
             fontSize = 28.sp,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = (-0.6).sp,
         )
         Text(
-            text = "Lieblingsteller mehr.",
+            text = LocalStrings.current.onboardingTaglineRest,
             color = palette.forest,
             fontSize = 28.sp,
             fontWeight = FontWeight.ExtraBold,
@@ -256,7 +257,7 @@ private fun WelcomeStep(palette: MensaPalette, heroMeals: List<Meal>) {
         )
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "Behalte den Speiseplan aller Mensen Göttingens an einem Ort im Blick — mit Diät-Filtern, Preisen und Benachrichtigungen für deine Favoriten.",
+            text = LocalStrings.current.onboardingIntro,
             color = palette.sub,
             fontSize = 14.sp,
             lineHeight = 20.sp,
@@ -340,7 +341,7 @@ private fun pickHeroMeals(
 private fun FeaturesStep(palette: MensaPalette) {
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
-            text = "So hilft dir die App",
+            text = LocalStrings.current.onboardingHowItHelps,
             color = palette.ink,
             fontSize = 26.sp,
             fontWeight = FontWeight.ExtraBold,
@@ -348,7 +349,7 @@ private fun FeaturesStep(palette: MensaPalette) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Drei Funktionen, die dir den Mensagang erleichtern.",
+            text = LocalStrings.current.onboardingFeaturesIntro,
             color = palette.sub,
             fontSize = 14.sp,
             lineHeight = 20.sp,
@@ -356,22 +357,22 @@ private fun FeaturesStep(palette: MensaPalette) {
         Spacer(Modifier.height(20.dp))
         FeatureBullet(
             icon = Icons.Filled.Star,
-            title = "Lieblingsgerichte favorisieren",
-            subtitle = "Tippe das ★ auf einem Gericht, um es zu speichern.",
+            title = LocalStrings.current.onboardingFeatureFavorites,
+            subtitle = LocalStrings.current.onboardingFeatureFavoritesHint,
             palette = palette,
         )
         Spacer(Modifier.height(12.dp))
         FeatureBullet(
             icon = Icons.Filled.AccessTime,
-            title = "Tagesplan, Preise & Allergene",
-            subtitle = "Gerichte für 5 Tage im Voraus mit Beilagen, Studi-Preis und Diät-Filtern.",
+            title = LocalStrings.current.onboardingFeaturePlan,
+            subtitle = LocalStrings.current.onboardingFeaturePlanHint,
             palette = palette,
         )
         Spacer(Modifier.height(12.dp))
         FeatureBullet(
             icon = Icons.Filled.Notifications,
-            title = "Push, wenn dein Favorit läuft",
-            subtitle = "Wir melden uns morgens, sobald dein Favorit auf dem Plan steht.",
+            title = LocalStrings.current.onboardingFeaturePush,
+            subtitle = LocalStrings.current.onboardingFeaturePushHint,
             palette = palette,
         )
     }
@@ -408,7 +409,7 @@ private fun ChooseCanteenStep(state: MealsAppState, palette: MensaPalette) {
     val selected by state.selectedCanteen.collectAsState()
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
-            text = "Wähle deine Mensa",
+            text = LocalStrings.current.onboardingPickCanteen,
             color = palette.ink,
             fontSize = 26.sp,
             fontWeight = FontWeight.ExtraBold,
@@ -416,7 +417,7 @@ private fun ChooseCanteenStep(state: MealsAppState, palette: MensaPalette) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Wir öffnen die App immer mit dieser Mensa. Du kannst später jederzeit wechseln.",
+            text = LocalStrings.current.onboardingPickCanteenHint,
             color = palette.sub,
             fontSize = 14.sp,
             lineHeight = 20.sp,
@@ -424,7 +425,7 @@ private fun ChooseCanteenStep(state: MealsAppState, palette: MensaPalette) {
         Spacer(Modifier.height(16.dp))
         if (canteens.isEmpty()) {
             Text(
-                text = "Mensen werden geladen…",
+                text = LocalStrings.current.onboardingLoadingCanteens,
                 color = palette.sub,
                 fontSize = 13.sp,
             )
@@ -495,7 +496,7 @@ private fun ChooseCanteenStep(state: MealsAppState, palette: MensaPalette) {
 private fun NotificationsStep(palette: MensaPalette) {
     Column(modifier = Modifier.fillMaxSize()) {
         Text(
-            text = "Push für Favoriten",
+            text = LocalStrings.current.settingsNotificationsToggle,
             color = palette.ink,
             fontSize = 26.sp,
             fontWeight = FontWeight.ExtraBold,
@@ -503,7 +504,7 @@ private fun NotificationsStep(palette: MensaPalette) {
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "Erlaube Benachrichtigungen, damit wir dir Bescheid geben, wenn dein Lieblingsgericht auf dem Plan steht.",
+            text = LocalStrings.current.onboardingPushHint,
             color = palette.sub,
             fontSize = 14.sp,
             lineHeight = 20.sp,
@@ -526,15 +527,15 @@ private fun NotificationsStep(palette: MensaPalette) {
                 Icon(Icons.Filled.Notifications, null, tint = palette.onAccent, modifier = Modifier.size(18.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text("SO SIEHT'S AUS", color = palette.sub, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
+                Text(LocalStrings.current.onboardingPreviewLabel, color = palette.sub, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
                 Spacer(Modifier.height(2.dp))
-                Text("★ Linsen-Dal morgen!", color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(LocalStrings.current.onboardingPreviewTitle, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("Zentralmensa · 3,80 €", color = palette.sub, fontSize = 11.sp)
             }
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            text = "Du kannst die Reichweite (Heute / Morgen / 3 Tage / Woche) später in den Einstellungen anpassen oder Benachrichtigungen wieder ausschalten.",
+            text = LocalStrings.current.onboardingPushLater,
             color = palette.sub,
             fontSize = 12.sp,
             lineHeight = 17.sp,

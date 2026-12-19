@@ -142,7 +142,7 @@ fun MealCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Eyebrow(
-                        text = MenuStructure.displayCategory(mealDate.category),
+                        text = MenuStructure.displayCategory(mealDate.category, com.lkaesberg.mensaapp.i18n.LocalAppLocale.current),
                         modifier = Modifier.weight(1f, fill = false),
                         maxLines = 1,
                         lineHeight = 16.sp,

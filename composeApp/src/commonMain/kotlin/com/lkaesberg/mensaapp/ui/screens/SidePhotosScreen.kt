@@ -1,5 +1,7 @@
 package com.lkaesberg.mensaapp.ui.screens
 
+import com.lkaesberg.mensaapp.data.Locale
+import com.lkaesberg.mensaapp.i18n.LocalAppLocale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -98,6 +100,11 @@ fun SidePhotosScreen(
         ReportPhotoDialog(onReport = { state.reportPhoto(path, it) }, onDismiss = { reportPath = null })
     }
     val day = remember(date) { LocalDate.parse(date) }
+    val locale = LocalAppLocale.current
+    val shownName = remember(mealsByDate, day, name, locale) {
+        if (locale == Locale.De) name
+        else MenuStructure.englishNames(mealsByDate[day].orEmpty())[name.trim().lowercase()] ?: name
+    }
     val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
     // Same window as dishes: on today's plan, or yesterday's for a late upload.
     val canAddPhoto = photoCaptureSupported && day.toEpochDays() in (today.toEpochDays() - 1)..today.toEpochDays()
@@ -152,7 +159,7 @@ fun SidePhotosScreen(
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = name,
+                    text = shownName,
                     color = palette.ink,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,

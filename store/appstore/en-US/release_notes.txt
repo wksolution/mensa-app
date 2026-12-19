@@ -1,0 +1,5 @@
+Fixed:
+• The canteen picker lists only the Mensen, no cafés
+• At the Frittenchef, the toppings belong to the dish and no longer show up as sides
+• Favorites count only days that have passed
+• In English, filters, diet labels and dates are translated, and dish names come without codes in brackets

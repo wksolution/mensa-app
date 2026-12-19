@@ -373,6 +373,7 @@ fun FeedScreen(
             val keepTodayActive = pageDate == today && !isCanteenPastClosing
 
             val s = com.lkaesberg.mensaapp.i18n.LocalStrings.current
+            val locale = com.lkaesberg.mensaapp.i18n.LocalAppLocale.current
             // Two services that day: the switch picks which one the list shows.
             val twoServices = lunchMeals.isNotEmpty() && afternoonMeals.isNotEmpty()
             val now = Clock.System.now().toLocalDateTime(tz).time
@@ -500,7 +501,9 @@ fun FeedScreen(
                         val bySection = meals.groupBy { MenuStructure.sectionOf(it, staples) }
                         // Sides by kind, with the mains' sides sorted in (merged into
                         // the matching counter where there is one).
-                        val sideGroups = MenuStructure.sideBoard(meals) { s.sideKindLabel(it) }
+                        val sideGroups = MenuStructure.sideBoard(meals, locale) { s.sideKindLabel(it) }
+                        val shownNames =
+                            if (locale == com.lkaesberg.mensaapp.data.Locale.De) emptyMap() else MenuStructure.englishNames(meals)
                         for (section in MenuSection.entries) {
                             val sectionMeals = if (section == MenuSection.Sides) emptyList() else bySection[section].orEmpty()
                             if (sectionMeals.isEmpty() && (section != MenuSection.Sides || sideGroups.isEmpty())) continue
@@ -545,6 +548,7 @@ fun FeedScreen(
                                         deactivated = !keepTodayActive &&
                                             (showAsClosed || counter?.deactivatedAt != null),
                                         takenOff = counter?.takenOff == true,
+                                        shownNames = shownNames,
                                     )
                                 }
                             }

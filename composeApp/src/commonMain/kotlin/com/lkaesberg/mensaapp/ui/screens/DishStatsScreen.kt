@@ -1,5 +1,8 @@
 package com.lkaesberg.mensaapp.ui.screens
 
+import com.lkaesberg.mensaapp.i18n.titleFor
+import com.lkaesberg.mensaapp.i18n.LocalAppLocale
+import com.lkaesberg.mensaapp.i18n.LocalStrings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,7 +71,9 @@ fun DishStatsScreen(
     }
 
     val today = remember { Clock.System.todayIn(TimeZone.currentSystemDefault()) }
-    val sortOptions = listOf("Häufigkeit", "Zuletzt", "A–Z", "Preis")
+    val s = LocalStrings.current
+    val locale = LocalAppLocale.current
+    val sortOptions = listOf(StatsSort.Frequency, StatsSort.Latest, StatsSort.Alphabetical, StatsSort.Price)
     var sort by remember { mutableStateOf(sortOptions.first()) }
 
     // Defensive past-only filter at the screen level. Repo already filters
@@ -81,16 +86,17 @@ fun DishStatsScreen(
             if (date.toEpochDays() < today.toEpochDays()) md to date else null
         }
     }
-    val dishes = remember(pastHistory) {
+    val dishes = remember(pastHistory, locale) {
         pastHistory.groupBy { (md, _) -> md.meals?.cleanTitle ?: md.meals?.title.orEmpty() }
             .filter { it.key.isNotBlank() }
             .map { (title, pairs) ->
                 val mostRecent = pairs.maxByOrNull { (_, d) -> d.toEpochDays() } ?: pairs.first()
                 val (md, mostRecentDate) = mostRecent
                 DishStat(
-                    title = title,
+                    key = title,
+                    title = md.meals?.titleFor(locale) ?: title,
                     icons = md.meals?.icons.orEmpty(),
-                    category = MenuStructure.displayCategory(md.category),
+                    category = MenuStructure.displayCategory(md.category, locale),
                     count = pairs.size,
                     lastDate = mostRecentDate,
                     md = md,
@@ -100,10 +106,9 @@ fun DishStatsScreen(
 
     val sorted = remember(dishes, sort) {
         when (sort) {
-            "Häufigkeit" -> dishes.sortedByDescending { it.count }
-            "Zuletzt" -> dishes.sortedBy { (today.toEpochDays() - it.lastDate.toEpochDays()).toInt() }
-            "A–Z" -> dishes.sortedBy { it.title.lowercase() }
-            else -> dishes.sortedBy { it.title.lowercase() }
+            StatsSort.Frequency -> dishes.sortedByDescending { it.count }
+            StatsSort.Latest -> dishes.sortedBy { (today.toEpochDays() - it.lastDate.toEpochDays()).toInt() }
+            StatsSort.Alphabetical, StatsSort.Price -> dishes.sortedBy { it.title.lowercase() }
         }
     }
     val maxCount = (dishes.maxOfOrNull { it.count } ?: 1).coerceAtLeast(1)
@@ -120,8 +125,8 @@ fun DishStatsScreen(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = palette.ink, modifier = Modifier.size(20.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text("Gerichte-Statistik", color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp)
-                Text("Letzte 90 Tage · ${dishes.size} Gerichte", color = palette.sub, fontSize = 11.sp)
+                Text(s.dishStats, color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp)
+                Text(s.statsLast90Days(dishes.size), color = palette.sub, fontSize = 11.sp)
             }
         }
         Row(
@@ -137,34 +142,34 @@ fun DishStatsScreen(
         ) {
             Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(palette.forest))
             Text(canteen?.name.orEmpty(), color = palette.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text("· vor 90 Tagen bis heute", color = palette.sub, fontSize = 11.sp)
+            Text(s.statsTimespan, color = palette.sub, fontSize = 11.sp)
         }
         // Summary tiles
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            SummaryTile("EINZIGARTIG", dishes.size.toString(), palette, modifier = Modifier.weight(1f))
-            SummaryTile("SERVIERUNGEN", totalServings.toString(), palette, modifier = Modifier.weight(1f))
-            SummaryTile("TOP", topTitle, palette, modifier = Modifier.weight(1f))
+            SummaryTile(s.statsUnique, dishes.size.toString(), palette, modifier = Modifier.weight(1f))
+            SummaryTile(s.statsServings, totalServings.toString(), palette, modifier = Modifier.weight(1f))
+            SummaryTile(s.statsTop, topTitle, palette, modifier = Modifier.weight(1f))
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            sortOptions.forEach { s ->
-                val active = s == sort
+            sortOptions.forEach { option ->
+                val active = option == sort
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(100.dp))
                         .background(if (active) palette.forest else Color.Transparent)
                         .border(1.dp, if (active) Color.Transparent else palette.hair, RoundedCornerShape(100.dp))
-                        .clickable { sort = s }
+                        .clickable { sort = option }
                         .padding(vertical = 7.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(s, color = if (active) palette.onAccent else palette.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text(option.label(s), color = if (active) palette.onAccent else palette.sub, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }
@@ -174,7 +179,7 @@ fun DishStatsScreen(
         ) {
             items@ for ((i, d) in sorted.withIndex()) {
                 val barFraction = d.count.toFloat() / maxCount.toFloat()
-                item(key = d.title) {
+                item(key = d.key) {
                     DishStatRow(
                         rank = i + 1,
                         dish = d,
@@ -274,15 +279,23 @@ private fun DishStatRow(
                 Text("${dish.count}×", color = palette.forestDark, fontSize = 10.sp, style = MonoNumericStyle, fontWeight = FontWeight.Bold)
             }
             Row(modifier = Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                val ago = relativeAgo(today, dish.lastDate)
-                val agoColor = if (ago == "heute") palette.open else palette.ink
-                Text("Zuletzt: $ago", color = palette.sub, fontSize = 10.sp)
+                Text(LocalStrings.current.statsLast(relativeAgo(today, dish.lastDate, LocalStrings.current)), color = palette.sub, fontSize = 10.sp)
             }
         }
     }
 }
 
+private enum class StatsSort { Frequency, Latest, Alphabetical, Price }
+
+private fun StatsSort.label(s: com.lkaesberg.mensaapp.i18n.Strings): String = when (this) {
+    StatsSort.Frequency -> s.statsByFrequency
+    StatsSort.Latest -> s.statsByLatest
+    StatsSort.Alphabetical -> "A–Z"
+    StatsSort.Price -> s.statsByPrice
+}
+
 private data class DishStat(
+    val key: String,
     val title: String,
     val icons: List<String>,
     val category: String,

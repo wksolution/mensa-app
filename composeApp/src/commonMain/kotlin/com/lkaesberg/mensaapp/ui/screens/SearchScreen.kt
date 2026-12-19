@@ -1,5 +1,7 @@
 package com.lkaesberg.mensaapp.ui.screens
 
+import com.lkaesberg.mensaapp.i18n.titleFor
+import com.lkaesberg.mensaapp.i18n.LocalAppLocale
 import com.lkaesberg.mensaapp.i18n.LocalStrings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -78,7 +80,8 @@ fun SearchScreen(
             .filter { (_, md) ->
                 val title = md.meals?.cleanTitle ?: md.meals?.title ?: ""
                 if (title.contains(query, ignoreCase = true)) return@filter true
-                val sides = md.meals?.sides.orEmpty()
+                if (md.meals?.titleEn?.contains(query, ignoreCase = true) == true) return@filter true
+                val sides = md.meals?.sides.orEmpty() + md.meals?.sidesEn.orEmpty()
                 sides.any { it.contains(query, ignoreCase = true) }
             }
             .filter { (_, md) ->
@@ -130,7 +133,7 @@ fun SearchScreen(
                     decorationBox = { inner ->
                         Box {
                             if (query.isEmpty()) {
-                                Text("Suchen…", color = palette.sub.copy(alpha = 0.6f), fontSize = 13.sp)
+                                Text(LocalStrings.current.searchPlaceholder, color = palette.sub.copy(alpha = 0.6f), fontSize = 13.sp)
                             }
                             inner()
                         }
@@ -174,7 +177,7 @@ fun SearchScreen(
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "${filtered.size} ERGEBNISSE · DIESE WOCHE",
+            text = LocalStrings.current.searchResultsThisWeek(filtered.size),
             color = palette.sub,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
@@ -206,14 +209,15 @@ fun SearchScreen(
                         Plate(meal = md.meals, size = 64.dp, radius = 10.dp)
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = MenuStructure.displayCategory(md.category).uppercase(),
+                                text = MenuStructure.displayCategory(md.category, LocalAppLocale.current).uppercase(),
                                 color = palette.forest,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 0.5.sp,
                             )
                             Text(
-                                text = enriched.cleanTitle.ifBlank { md.meals?.title.orEmpty() },
+                                text = md.meals?.titleFor(LocalAppLocale.current)?.takeIf { it.isNotBlank() }
+                                    ?: enriched.cleanTitle.ifBlank { md.meals?.title.orEmpty() },
                                 color = palette.ink,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
@@ -241,11 +245,12 @@ fun SearchScreen(
 private fun DaySeparator(date: LocalDate, today: LocalDate) {
     val palette = MensaTheme.palette
     val diff = (date.toEpochDays() - today.toEpochDays()).toInt()
-    val weekdays = listOf("MONTAG", "DIENSTAG", "MITTWOCH", "DONNERSTAG", "FREITAG", "SAMSTAG", "SONNTAG")
-    val months = listOf("Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez")
+    val s = LocalStrings.current
+    val weekdays = s.weekdaysLong.map { it.uppercase() }
+    val months = s.monthsShort
     val primary = when (diff) {
-        0 -> "HEUTE"
-        1 -> "MORGEN"
+        0 -> s.today.uppercase()
+        1 -> s.tomorrow.uppercase()
         else -> weekdays.getOrElse((date.dayOfWeek.isoDayNumber - 1).coerceIn(0, 6)) { "" }
     }
     val sub = "${date.dayOfMonth}. ${months[(date.monthNumber - 1).coerceIn(0, 11)]}"

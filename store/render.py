@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""Renders the Google Play images from the app screenshots in store/screens.
+"""Renders the Google Play and App Store images from the app screenshots.
 
     python3 store/render.py            # every language
     python3 store/render.py de         # one language
 
-Output (store/play/<locale>/, Play's locale codes: de-DE, en-US):
+Google Play (store/play/<locale>/, locale codes de-DE, en-US), from the Android
+emulator screenshots in store/screens/<lang>/:
     phone/01.png … 06.png   1080 × 1920 phone screenshots
     feature-graphic.png     1024 × 500, no alpha (Play rejects it with one)
     icon-512.png            512 × 512 hi-res icon (only once, in store/play/)
+
+App Store (store/appstore/<locale>/), from the iOS Simulator screenshots in
+store/screens-ios/<lang>/iphone/ (iPhone 17 Pro Max) and …/ipad/ (iPad Pro 13"):
+    iphone/01.png … 06.png  1320 × 2868, Apple's 6.9" iPhone size
+    ipad/01.png … 06.png    2064 × 2752, Apple's 13" iPad size
 
 Each picture is an HTML page rendered by headless Chrome, so the text is set
 in Roboto Flex (the app's own Roboto, store/fonts) in the app's colours
@@ -157,6 +163,60 @@ def inset_status_bar(src: pathlib.Path, tmp: pathlib.Path) -> pathlib.Path:
     return out
 
 
+# App Store sizes and how the device is drawn on them. The simulator screenshots
+# have the device's own resolution and a status bar set with
+# `xcrun simctl status_bar <device> override` (see README.md), so they go in as
+# they are. Lengths are in output pixels.
+APPLE = {
+    "iphone": dict(
+        size=(1320, 2868), text_left=104, text_top=150, eyebrow=38, h1=104,
+        device_top=600, device_width=1010, bezel=18,
+        # iPhone 17 Pro Max: corners of about 62 pt, the Dynamic Island 126 × 37 pt, 11 pt from the top.
+        corner_pt=62, points=440, island=(126, 37, 11),
+    ),
+    "ipad": dict(
+        size=(2064, 2752), text_left=160, text_top=170, eyebrow=48, h1=148,
+        device_top=560, device_width=1600, bezel=30,
+        # iPad Pro 13": corners of about 18 pt, 1032 pt wide; the camera sits in the bezel.
+        corner_pt=18, points=1032, island=None,
+    ),
+}
+
+
+def apple_page(shot: dict, screen: pathlib.Path, device: str) -> str:
+    d = APPLE[device]
+    w, h = d["size"]
+    bg, eyebrow, line1, line2 = BG[shot["bg"]]
+    a, b = (html.escape(t) for t in shot["head"])
+    screen_w = d["device_width"] - 2 * d["bezel"]
+    with Image.open(screen) as im:
+        screen_h = round(screen_w * im.height / im.width)
+    scale = screen_w / d["points"]            # output pixels per point
+    radius = d["corner_pt"] * scale
+    island = ""
+    if d["island"]:
+        iw, ih, itop = (v * scale for v in d["island"])
+        island = (f'<div style="position:absolute; left:50%; transform:translateX(-50%); top:{itop}px;'
+                  f' width:{iw}px; height:{ih}px; border-radius:{ih / 2}px; background:#000;"></div>')
+    shadow = 0.18 if shot["bg"] == "paper" else 0.4
+    return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>{FONT}
+body {{ width: {w}px; height: {h}px; background: {bg}; position: relative; }}
+.text {{ position: absolute; left: {d['text_left']}px; right: {d['text_left']}px; top: {d['text_top']}px; }}
+.eyebrow {{ font-size: {d['eyebrow']}px; font-weight: 650; letter-spacing: 0.14em; text-transform: uppercase; color: {eyebrow}; }}
+h1 {{ margin-top: {d['eyebrow']}px; font-size: {d['h1']}px; font-weight: 800; line-height: 1.04; letter-spacing: -0.02em; color: {line1}; }}
+h1 span {{ display: block; color: {line2}; }}
+.device {{ position: absolute; left: 50%; transform: translateX(-50%); top: {d['device_top']}px;
+  width: {d['device_width']}px; height: {screen_h + 2 * d['bezel']}px; padding: {d['bezel']}px;
+  background: #11140F; border-radius: {radius + d['bezel']}px;
+  box-shadow: 0 2px 0 rgba(255,255,255,0.06) inset, 0 50px 110px rgba(15,42,32,{shadow}); }}
+.screen {{ position: relative; width: {screen_w}px; height: {screen_h}px; border-radius: {radius}px; overflow: hidden; }}
+.screen img {{ width: {screen_w}px; display: block; }}
+</style></head><body>
+<div class="text"><div class="eyebrow">{html.escape(shot['eyebrow'])}</div><h1>{a}<span>{b}</span></h1></div>
+<div class="device"><div class="screen"><img src="{screen.as_uri()}">{island}</div></div>
+</body></html>"""
+
+
 def render(page: str, out: pathlib.Path, size: tuple[int, int]) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     # Chrome writes the screenshot to a temporary file: it fails on a path with a space.
@@ -194,6 +254,15 @@ def main(langs: list[str]) -> None:
                 screen = inset_status_bar(feature, pathlib.Path(tmp))
                 render(feature_page(lang, screen), out / "feature-graphic.png", (1024, 500))
                 print("feature graphic", lang)
+        for lang in langs:
+            for device, d in APPLE.items():
+                for i, shot in enumerate(SHOTS[lang], 1):
+                    src = ROOT / "screens-ios" / lang / device / f"{shot['file']}.png"
+                    if not src.exists():
+                        continue
+                    render(apple_page(shot, src, device),
+                           ROOT / "appstore" / LOCALE[lang] / device / f"{i:02d}.png", d["size"])
+                    print(device, lang, i)
     icon = Image.open(LOGO).convert("RGB").resize((512, 512), Image.LANCZOS)
     icon.save(ROOT / "play" / "icon-512.png", optimize=True)
     print("icon")

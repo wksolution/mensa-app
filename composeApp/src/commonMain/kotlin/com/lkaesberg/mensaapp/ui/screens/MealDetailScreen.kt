@@ -1,5 +1,6 @@
 package com.lkaesberg.mensaapp.ui.screens
 
+import com.lkaesberg.mensaapp.i18n.roleShort
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -120,7 +121,7 @@ fun MealDetailScreen(
     }
     if (target == null) {
         Box(modifier = Modifier.fillMaxSize().background(palette.paper), contentAlignment = Alignment.Center) {
-            Text("Gericht nicht gefunden.", color = palette.ink)
+            Text(LocalStrings.current.mealNotFound, color = palette.ink)
         }
         return
     }
@@ -245,7 +246,7 @@ fun MealDetailScreen(
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text(
-                            text = "${MenuStructure.displayCategory(target.category).uppercase()} · ${(if ((target.mealPeriod ?: "lunch").lowercase() == "afternoon") LocalStrings.current.periodAfternoon else LocalStrings.current.periodLunch).uppercase()}",
+                            text = "${MenuStructure.displayCategory(target.category, LocalAppLocale.current).uppercase()} · ${(if ((target.mealPeriod ?: "lunch").lowercase() == "afternoon") LocalStrings.current.periodAfternoon else LocalStrings.current.periodLunch).uppercase()}",
                             color = palette.onAccent,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
@@ -278,7 +279,7 @@ fun MealDetailScreen(
                 // whichever of its options upstream happened to list first.
                 val isCounter = MenuStructure.isCounter(target)
                 Text(
-                    text = if (isCounter) MenuStructure.displayCategory(target.category)
+                    text = if (isCounter) MenuStructure.displayCategory(target.category, LocalAppLocale.current)
                     else target.meals?.titleFor(locale)?.takeIf { it.isNotBlank() }
                         ?: enriched.cleanTitle.ifBlank { target.meals?.title.orEmpty() },
                     color = palette.ink,
@@ -315,9 +316,7 @@ fun MealDetailScreen(
                             modifier = Modifier.size(13.dp),
                         )
                         Text(
-                            text = (if (LocalAppLocale.current == com.lkaesberg.mensaapp.data.Locale.De)
-                                "Zuletzt serviert "
-                            else "Last served ") + relativeAgo(today, lastServed, LocalStrings.current),
+                            text = LocalStrings.current.lastServed(relativeAgo(today, lastServed, LocalStrings.current)),
                             color = palette.sub,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
@@ -489,11 +488,11 @@ fun MealDetailScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                        PriceCell(UserRole.Studierend.shortLabel, priceTriple.first, userRole == UserRole.Studierend, palette)
+                        PriceCell(LocalStrings.current.roleShort(UserRole.Studierend), priceTriple.first, userRole == UserRole.Studierend, palette)
                         Box(modifier = Modifier.width(1.dp).height(48.dp).background(palette.hair))
-                        PriceCell(UserRole.Bedienstet.shortLabel, priceTriple.second, userRole == UserRole.Bedienstet, palette)
+                        PriceCell(LocalStrings.current.roleShort(UserRole.Bedienstet), priceTriple.second, userRole == UserRole.Bedienstet, palette)
                         Box(modifier = Modifier.width(1.dp).height(48.dp).background(palette.hair))
-                        PriceCell(UserRole.Gast.shortLabel, priceTriple.third, userRole == UserRole.Gast, palette)
+                        PriceCell(LocalStrings.current.roleShort(UserRole.Gast), priceTriple.third, userRole == UserRole.Gast, palette)
                     }
                 }
             }
@@ -537,13 +536,13 @@ fun MealDetailScreen(
                     }
                     Column {
                         Text(
-                            "Wir erinnern dich",
+                            LocalStrings.current.reminderTitle,
                             color = palette.amberDark,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                         )
                         Text(
-                            text = "Du bekommst eine Push-Benachrichtigung, sobald dein Lieblings­gericht wieder auf dem Plan steht.",
+                            text = LocalStrings.current.reminderText,
                             color = palette.amberDark.copy(alpha = 0.9f),
                             fontSize = 12.sp,
                             lineHeight = 16.sp,

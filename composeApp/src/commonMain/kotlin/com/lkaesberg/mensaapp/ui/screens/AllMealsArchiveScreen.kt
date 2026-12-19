@@ -1,5 +1,8 @@
 package com.lkaesberg.mensaapp.ui.screens
 
+import com.lkaesberg.mensaapp.i18n.titleFor
+import com.lkaesberg.mensaapp.i18n.LocalAppLocale
+import com.lkaesberg.mensaapp.i18n.LocalStrings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -85,14 +88,17 @@ fun AllMealsArchiveScreen(
             if (date.toEpochDays() < today.toEpochDays()) md to date else null
         }
     }
-    val byTitle = remember(pastHistory) {
+    val s = LocalStrings.current
+    val locale = LocalAppLocale.current
+    val byTitle = remember(pastHistory, locale) {
         pastHistory.groupBy { (md, _) -> md.meals?.cleanTitle ?: md.meals?.title.orEmpty() }
             .filter { it.key.isNotBlank() }
             .map { (title, pairs) ->
                 val mostRecent = pairs.maxByOrNull { (_, d) -> d.toEpochDays() }
                 val (md, mostRecentDate) = mostRecent ?: pairs.first()
                 ArchiveItem(
-                    title = title,
+                    key = title,
+                    title = md.meals?.titleFor(locale) ?: title,
                     icons = md.meals?.icons.orEmpty(),
                     times = pairs.size,
                     lastDate = mostRecentDate,
@@ -103,7 +109,7 @@ fun AllMealsArchiveScreen(
 
     val filtered = remember(byTitle, query) {
         if (query.isBlank()) byTitle
-        else byTitle.filter { it.title.contains(query, ignoreCase = true) }
+        else byTitle.filter { it.title.contains(query, ignoreCase = true) || it.key.contains(query, ignoreCase = true) }
     }
     val grouped: List<Pair<String, List<ArchiveItem>>> = remember(filtered) {
         filtered.groupBy { it.title.firstOrNull()?.uppercase() ?: "?" }
@@ -121,8 +127,8 @@ fun AllMealsArchiveScreen(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = palette.ink, modifier = Modifier.size(20.dp))
             }
             Column(modifier = Modifier.weight(1f)) {
-                Text("Alle Gerichte", color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp)
-                Text("${byTitle.size} jemals serviert · ${canteen?.name.orEmpty()}", color = palette.sub, fontSize = 11.sp)
+                Text(s.allMealsArchive, color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.3).sp)
+                Text(s.archiveEverServed(byTitle.size, canteen?.name.orEmpty()), color = palette.sub, fontSize = 11.sp)
             }
         }
         // Search field
@@ -148,7 +154,7 @@ fun AllMealsArchiveScreen(
                 decorationBox = { inner ->
                     Box {
                         if (query.isEmpty()) {
-                            Text("Im Archiv suchen…", color = palette.sub.copy(alpha = 0.6f), fontSize = 13.sp)
+                            Text(s.searchHint, color = palette.sub.copy(alpha = 0.6f), fontSize = 13.sp)
                         }
                         inner()
                     }
@@ -163,7 +169,7 @@ fun AllMealsArchiveScreen(
         Spacer(Modifier.height(8.dp))
         if (query.isNotBlank()) {
             Text(
-                text = "${filtered.size} TREFFER · IM GESAMTEN ARCHIV",
+                text = s.archiveHits(filtered.size),
                 color = palette.sub,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
@@ -179,8 +185,8 @@ fun AllMealsArchiveScreen(
             ) {
                 Text("🔍", fontSize = 32.sp)
                 Spacer(Modifier.height(8.dp))
-                Text("Nichts gefunden", color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text("„$query\" wurde nie auf dem Plan gesehen.", color = palette.sub, fontSize = 11.sp)
+                Text(s.nothingFound, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(s.archiveNeverSeen(query), color = palette.sub, fontSize = 11.sp)
             }
         } else {
             LazyColumn(
@@ -208,7 +214,7 @@ fun AllMealsArchiveScreen(
                         }
                     }
                     groupItems.forEach { entry: ArchiveItem ->
-                        item(key = entry.title) {
+                        item(key = entry.key) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -222,10 +228,9 @@ fun AllMealsArchiveScreen(
                                 Plate(meal = entry.md.meals, size = 44.dp, radius = 8.dp)
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(entry.title, color = palette.ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                    val ago = entry.lastDate?.let { relativeAgo(today, it) } ?: "—"
-                                    val agoColor = if (ago == "heute") palette.open else palette.sub
+                                    val ago = entry.lastDate?.let { relativeAgo(today, it, s) } ?: "—"
                                     Text(
-                                        text = "${entry.times}× serviert · zuletzt $ago",
+                                        text = s.archiveServed(entry.times, ago),
                                         color = palette.sub,
                                         fontSize = 10.sp,
                                     )
@@ -243,6 +248,7 @@ fun AllMealsArchiveScreen(
 }
 
 private data class ArchiveItem(
+    val key: String,
     val title: String,
     val icons: List<String>,
     val times: Int,

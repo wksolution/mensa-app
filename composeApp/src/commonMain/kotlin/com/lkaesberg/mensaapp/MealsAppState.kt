@@ -132,7 +132,13 @@ class MealsAppState(
         settings.putString(UserRole.SETTINGS_KEY, role.key)
     }
 
-    private val _locale = MutableStateFlow(Locale.fromTag(settings.getStringOrNull(LOCALE_KEY)))
+    // Someone who has used the app before keeps German unless they chose
+    // otherwise; a new install starts in the phone's language.
+    private val _locale = MutableStateFlow(
+        settings.getStringOrNull(LOCALE_KEY)?.let(Locale::fromTag)
+            ?: if (settings.getBoolean("onboarded", false)) Locale.De
+            else Locale.forDevice(getPlatform().languageTag).also { settings.putString(LOCALE_KEY, it.tag) },
+    )
     val locale: StateFlow<Locale> = _locale.asStateFlow()
 
     fun setLocale(locale: Locale) {

@@ -194,7 +194,7 @@ class MenuStructureTest {
             md("Menü", "Kibbelinge", 80, sides = listOf("Remouladensauce", "Butterkartoffeln", "Fingermöhren", "Tomatensalat")),
             md("Vegan", "Falafel", 10, sides = listOf("Chilisauce hell", "Bulgur mit Zucchini", "Fingermöhren")),
         ).sortedWith(MenuStructure.feedOrder(emptySet()))
-        val board = MenuStructure.sideBoard(day, label)
+        val board = MenuStructure.sideBoard(day, label = label)
         assertEquals(listOf(SideKind.Starch, SideKind.Vegetable, SideKind.Salad), board.map { it.kind })
         assertEquals(listOf("Bulgur mit Zucchini", "Butterkartoffeln"), board[0].items)
         assertEquals(listOf("Fingermöhren"), board[1].items)
@@ -211,7 +211,7 @@ class MenuStructureTest {
             md("Stärkebeilage", "Senf-Kartoffeln", 200, course = "side", sides = emptyList(), alternatives = listOf("Pommes frites")),
             md("Salat", "Rote Betekugelsalat", 190, course = "salad", sides = emptyList(), alternatives = emptyList()),
         ).sortedWith(MenuStructure.feedOrder(emptySet()))
-        val board = MenuStructure.sideBoard(day, label)
+        val board = MenuStructure.sideBoard(day, label = label)
         assertEquals(listOf("Stärkebeilage", "Gemüsebeilage", "Salat"), board.map { it.label })
         assertEquals(listOf("Senf-Kartoffeln", "Pommes frites", "Curryreis mit Ananasstücken"), board[0].items)
         assertEquals(listOf("Frisches Möhrengemüse", "Blumenkohlgemüse", "Kaiserschoten"), board[1].items)

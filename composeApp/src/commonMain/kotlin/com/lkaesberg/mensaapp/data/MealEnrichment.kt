@@ -112,6 +112,32 @@ object MealEnrichment {
         "l" to "Sulfite", "m" to "Lupine", "n" to "Weichtiere",
     )
 
+    val allergenLabelsEn: Map<String, String> = mapOf(
+        "a" to "Cereals containing gluten",
+        "a.1" to "Wheat", "a.2" to "Rye", "a.3" to "Barley",
+        "a.4" to "Oats", "a.5" to "Spelt", "a.6" to "Kamut",
+        "b" to "Crustaceans", "c" to "Eggs", "d" to "Fish", "e" to "Peanuts",
+        "f" to "Soy", "g" to "Milk", "h" to "Tree nuts",
+        "h.1" to "Almonds", "h.2" to "Hazelnuts",
+        "i" to "Celery", "j" to "Mustard", "k" to "Sesame",
+        "l" to "Sulfites", "m" to "Lupin", "n" to "Molluscs",
+    )
+
+    val additiveLabelsEn: Map<String, String> = mapOf(
+        "1" to "Coloring", "2" to "Preservative",
+        "3" to "Antioxidant", "4" to "Flavor enhancer",
+        "5" to "Sulfured", "6" to "Blackened",
+        "7" to "Waxed", "8" to "Phosphate",
+        "9" to "Sweetener", "10" to "Phenylalanine",
+        "11" to "Caffeine",
+    )
+
+    fun allergenLabel(code: String, locale: Locale): String =
+        (if (locale == Locale.En) allergenLabelsEn else allergenLabels)[code.lowercase()] ?: code
+
+    fun additiveLabel(code: String, locale: Locale): String =
+        (if (locale == Locale.En) additiveLabelsEn else additiveLabels)[code] ?: code
+
     val additiveLabels: Map<String, String> = mapOf(
         "1" to "Farbstoff", "2" to "Konservierungsstoff",
         "3" to "Antioxidans", "4" to "Geschmacksverstärker",

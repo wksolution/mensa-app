@@ -3,6 +3,7 @@ package com.lkaesberg.mensaapp.i18n
 import androidx.compose.runtime.compositionLocalOf
 import com.lkaesberg.mensaapp.data.Locale
 import com.lkaesberg.mensaapp.data.SideKind
+import com.lkaesberg.mensaapp.data.UserRole
 
 /**
  * Static string table for the app. One field per user-facing string.
@@ -208,6 +209,72 @@ data class Strings(
     // What's new after an update
     val whatsNewTitle: String,
     val whatsNewGotIt: String,
+
+    // Settings, the rest of the screen
+    val settingsPersonSection: String,
+    val settingsLegalSection: String,
+    val settingsFavoriteReminder: String,
+    val settingsFavoriteReminderHint: String,
+    val settingsNotificationsBlocked: String,
+    val settingsLeadDaysHint: String,
+    val settingsLeadDayOptions: List<String>,  // for 0, 1, 3 and 7 days ahead
+    val settingsHourHint: String,
+    val settingsOnlyHome: String,
+    val settingsOnlyHomeHint: String,
+    val settingsTestNoFavorites: String,
+    val settingsTestSearching: String,
+    val settingsTestNotAllowed: String,
+
+    // Price groups in price column order: students, staff, guests
+    val rolesShort: List<String>,
+    val rolesLong: List<String>,
+
+    // Meal detail
+    val lastServed: (String) -> String,
+    val reminderTitle: String,
+    val reminderText: String,
+
+    // Dish stats
+    val statsUnique: String,
+    val statsServings: String,
+    val statsTop: String,
+    val statsByFrequency: String,
+    val statsByLatest: String,
+    val statsByPrice: String,
+    val statsLast: (String) -> String,
+
+    // All meals archive
+    val archiveEverServed: (Int, String) -> String,
+    val archiveHits: (Int) -> String,
+    val archiveNeverSeen: (String) -> String,
+    val archiveServed: (Int, String) -> String,
+
+    // Canteen page, picker and search
+    val statusLabel: String,
+    val closesLabel: String,
+    val activeLabel: String,
+    val until: String,
+    val searchPlaceholder: String,
+    val searchResultsThisWeek: (Int) -> String,
+
+    // Onboarding
+    val onboardingTaglineRest: String,
+    val onboardingIntro: String,
+    val onboardingFeaturesIntro: String,
+    val onboardingFeatureFavorites: String,
+    val onboardingFeatureFavoritesHint: String,
+    val onboardingFeaturePlan: String,
+    val onboardingFeaturePlanHint: String,
+    val onboardingFeaturePush: String,
+    val onboardingFeaturePushHint: String,
+    val onboardingPickCanteen: String,
+    val onboardingPickCanteenHint: String,
+    val onboardingLoadingCanteens: String,
+    val onboardingPushHint: String,
+    val onboardingPreviewLabel: String,
+    val onboardingPreviewTitle: String,
+    val onboardingPushLater: String,
+    val onboardingStart: String,
 )
 
 val StringsDe = Strings(
@@ -401,6 +468,58 @@ val StringsDe = Strings(
     ratingFailed = "Bewertung konnte nicht gespeichert werden.",
     whatsNewTitle = "Neu in der App",
     whatsNewGotIt = "Alles klar",
+    settingsPersonSection = "PERSON",
+    settingsLegalSection = "RECHTLICHES",
+    settingsFavoriteReminder = "Favoriten-Erinnerung",
+    settingsFavoriteReminderHint = "Push, wenn ein Favorit auf dem Plan steht",
+    settingsNotificationsBlocked = "Benachrichtigungen sind in den Systemeinstellungen für die App ausgeschaltet – Erinnerungen können nicht angezeigt werden.",
+    settingsLeadDaysHint = "Wie weit im Voraus erinnern?",
+    settingsLeadDayOptions = listOf("Heute", "Morgen", "3 Tage", "Diese Wo"),
+    settingsHourHint = "Tägliche Push um …",
+    settingsOnlyHome = "Nur Stamm-Mensa",
+    settingsOnlyHomeHint = "Andere Standorte ignorieren",
+    settingsTestNoFavorites = "Du hast noch keine Favoriten. Markiere ein Gericht mit ★.",
+    settingsTestSearching = "Suche läuft. Eine Push erscheint gleich, falls ein Favorit auf dem Plan steht.",
+    settingsTestNotAllowed = "Push nicht erlaubt. Bitte Berechtigung in den App-Einstellungen freigeben.",
+    rolesShort = listOf("Studi", "Bedi.", "Gast"),
+    rolesLong = listOf("Studierend", "Bedienstet", "Gast"),
+    lastServed = { ago -> "Zuletzt serviert $ago" },
+    reminderTitle = "Wir erinnern dich",
+    reminderText = "Du bekommst eine Push-Benachrichtigung, sobald dein Lieblings\u00ADgericht wieder auf dem Plan steht.",
+    statsUnique = "EINZIGARTIG",
+    statsServings = "SERVIERUNGEN",
+    statsTop = "TOP",
+    statsByFrequency = "Häufigkeit",
+    statsByLatest = "Zuletzt",
+    statsByPrice = "Preis",
+    statsLast = { ago -> "Zuletzt: $ago" },
+    archiveEverServed = { n, canteen -> "$n jemals serviert · $canteen" },
+    archiveHits = { n -> "$n TREFFER · IM GESAMTEN ARCHIV" },
+    archiveNeverSeen = { q -> "„$q“ wurde nie auf dem Plan gesehen." },
+    archiveServed = { n, ago -> "${n}× serviert · zuletzt $ago" },
+    statusLabel = "STATUS",
+    closesLabel = "SCHLIESST",
+    activeLabel = "AKTIV",
+    until = "bis",
+    searchPlaceholder = "Suchen…",
+    searchResultsThisWeek = { n -> "$n ERGEBNISSE · DIESE WOCHE" },
+    onboardingTaglineRest = "Lieblingsteller mehr.",
+    onboardingIntro = "Behalte den Speiseplan aller Mensen Göttingens an einem Ort im Blick — mit Diät-Filtern, Preisen und Benachrichtigungen für deine Favoriten.",
+    onboardingFeaturesIntro = "Drei Funktionen, die dir den Mensagang erleichtern.",
+    onboardingFeatureFavorites = "Lieblingsgerichte favorisieren",
+    onboardingFeatureFavoritesHint = "Tippe das ★ auf einem Gericht, um es zu speichern.",
+    onboardingFeaturePlan = "Tagesplan, Preise & Allergene",
+    onboardingFeaturePlanHint = "Gerichte für 5 Tage im Voraus mit Beilagen, Studi-Preis und Diät-Filtern.",
+    onboardingFeaturePush = "Push, wenn dein Favorit läuft",
+    onboardingFeaturePushHint = "Wir melden uns morgens, sobald dein Favorit auf dem Plan steht.",
+    onboardingPickCanteen = "Wähle deine Mensa",
+    onboardingPickCanteenHint = "Wir öffnen die App immer mit dieser Mensa. Du kannst später jederzeit wechseln.",
+    onboardingLoadingCanteens = "Mensen werden geladen…",
+    onboardingPushHint = "Erlaube Benachrichtigungen, damit wir dir Bescheid geben, wenn dein Lieblingsgericht auf dem Plan steht.",
+    onboardingPreviewLabel = "SO SIEHT'S AUS",
+    onboardingPreviewTitle = "★ Linsen-Dal morgen!",
+    onboardingPushLater = "Du kannst die Reichweite (Heute / Morgen / 3 Tage / Woche) später in den Einstellungen anpassen oder Benachrichtigungen wieder ausschalten.",
+    onboardingStart = "Los geht's",
 )
 
 val StringsEn = Strings(
@@ -504,7 +623,7 @@ val StringsEn = Strings(
     settingsCanteensHint = "Show in picker and lists",
     settingsNotifications = "Notifications",
     settingsNotificationsToggle = "Favorite push alerts",
-    settingsNotificationsHint = "Notifies you when a favorite is on today's menu",
+    settingsNotificationsHint = "Sends reminders for favorites on today's menu",
     settingsLeadDays = "Look-ahead",
     settingsHourOfDay = "Send at",
     settingsTestNotification = "Test now",
@@ -594,6 +713,58 @@ val StringsEn = Strings(
     ratingFailed = "Your rating couldn't be saved.",
     whatsNewTitle = "What's new",
     whatsNewGotIt = "Got it",
+    settingsPersonSection = "ABOUT YOU",
+    settingsLegalSection = "LEGAL",
+    settingsFavoriteReminder = "Favorite reminder",
+    settingsFavoriteReminderHint = "A push when a favorite is on the menu",
+    settingsNotificationsBlocked = "Notifications are turned off for the app in the system settings – reminders can't be shown.",
+    settingsLeadDaysHint = "How far ahead should we remind you?",
+    settingsLeadDayOptions = listOf("Today", "Tomorrow", "3 days", "This week"),
+    settingsHourHint = "Daily push at …",
+    settingsOnlyHome = "Home canteen only",
+    settingsOnlyHomeHint = "Ignore other locations",
+    settingsTestNoFavorites = "You don't have any favorites yet. Mark a dish with ★.",
+    settingsTestSearching = "Searching. A push appears in a moment if a favorite is on the menu.",
+    settingsTestNotAllowed = "Push not allowed. Please allow notifications in the app settings.",
+    rolesShort = listOf("Student", "Staff", "Guest"),
+    rolesLong = listOf("Student", "Staff", "Guest"),
+    lastServed = { ago -> "Last served $ago" },
+    reminderTitle = "We'll remind you",
+    reminderText = "You'll get a push notification as soon as your favorite dish is back on the menu.",
+    statsUnique = "UNIQUE",
+    statsServings = "SERVINGS",
+    statsTop = "TOP",
+    statsByFrequency = "Frequency",
+    statsByLatest = "Latest",
+    statsByPrice = "Price",
+    statsLast = { ago -> "Last: $ago" },
+    archiveEverServed = { n, canteen -> "$n ever served · $canteen" },
+    archiveHits = { n -> if (n == 1) "1 MATCH · IN THE WHOLE ARCHIVE" else "$n MATCHES · IN THE WHOLE ARCHIVE" },
+    archiveNeverSeen = { q -> "“$q” was never on the menu." },
+    archiveServed = { n, ago -> "${n}× served · last $ago" },
+    statusLabel = "STATUS",
+    closesLabel = "CLOSES",
+    activeLabel = "ACTIVE",
+    until = "until",
+    searchPlaceholder = "Search…",
+    searchResultsThisWeek = { n -> if (n == 1) "1 RESULT · THIS WEEK" else "$n RESULTS · THIS WEEK" },
+    onboardingTaglineRest = "a favorite plate.",
+    onboardingIntro = "Keep the menus of every Mensa in Göttingen in one place — with diet filters, prices and notifications for your favorites.",
+    onboardingFeaturesIntro = "Three features that make your trip to the Mensa easier.",
+    onboardingFeatureFavorites = "Favorite the dishes you love",
+    onboardingFeatureFavoritesHint = "Tap the ★ on a dish to save it.",
+    onboardingFeaturePlan = "Daily plan, prices & allergens",
+    onboardingFeaturePlanHint = "Dishes 5 days ahead with sides, student price and diet filters.",
+    onboardingFeaturePush = "A push when your favorite is on",
+    onboardingFeaturePushHint = "We let you know in the morning as soon as your favorite is on the menu.",
+    onboardingPickCanteen = "Pick your Mensa",
+    onboardingPickCanteenHint = "The app always opens with this Mensa. You can switch any time later.",
+    onboardingLoadingCanteens = "Loading canteens…",
+    onboardingPushHint = "Allow notifications so we can tell you when your favorite dish is on the menu.",
+    onboardingPreviewLabel = "WHAT IT LOOKS LIKE",
+    onboardingPreviewTitle = "★ Lentil dal tomorrow!",
+    onboardingPushLater = "You can change the look-ahead (Today / Tomorrow / 3 days / Week) in the settings later or turn notifications off again.",
+    onboardingStart = "Let's go",
 )
 
 fun Strings.sideKindLabel(kind: SideKind): String = when (kind) {
@@ -602,6 +773,9 @@ fun Strings.sideKindLabel(kind: SideKind): String = when (kind) {
     SideKind.Salad -> sideSalad
     SideKind.Dessert -> dessertsTitle
 }
+
+fun Strings.roleShort(role: UserRole): String = rolesShort[role.priceColumnIndex]
+fun Strings.roleLong(role: UserRole): String = rolesLong[role.priceColumnIndex]
 
 fun stringsFor(locale: Locale): Strings = if (locale == Locale.De) StringsDe else StringsEn
 

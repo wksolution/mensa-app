@@ -1,0 +1,5 @@
+Behoben:
+• In der Mensa-Auswahl stehen nur noch die Mensen, keine Cafés
+• Beim Frittenchef gehören die Toppings zum Gericht und stehen nicht mehr als Beilage da
+• Bei den Favoriten zählen nur Tage, die schon waren
+• Auf Englisch sind Filter, Ernährungsarten und Zeitangaben übersetzt, und Gerichtnamen kommen ohne Kürzel in Klammern
