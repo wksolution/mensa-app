@@ -49,10 +49,13 @@ import com.lkaesberg.mensaapp.containsSide
 import com.lkaesberg.mensaapp.data.MenuStructure
 import com.lkaesberg.mensaapp.i18n.LocalStrings
 import com.lkaesberg.mensaapp.photo.photoCaptureSupported
+import com.lkaesberg.mensaapp.ui.components.PhotoCredit
 import com.lkaesberg.mensaapp.ui.MensaTheme
 import com.lkaesberg.mensaapp.ui.components.MTopBar
 import com.lkaesberg.mensaapp.ui.components.PageDots
 import com.lkaesberg.mensaapp.ui.components.PhotoGallery
+import com.lkaesberg.mensaapp.ui.components.DeletePhotoDialog
+import com.lkaesberg.mensaapp.ui.components.DeletePhotoLink
 import com.lkaesberg.mensaapp.ui.components.ReportPhotoDialog
 import com.lkaesberg.mensaapp.ui.components.ReportPhotoLink
 import com.lkaesberg.mensaapp.ui.components.sideGallery
@@ -80,6 +83,7 @@ fun SidePhotosScreen(
     sideKey: String,
     onBack: () -> Unit,
     onAddPhoto: () -> Unit,
+    onOpenLeaderboard: () -> Unit = {},
 ) {
     val palette = MensaTheme.palette
     val s = LocalStrings.current
@@ -98,6 +102,13 @@ fun SidePhotosScreen(
     var reportPath by remember { mutableStateOf<String?>(null) }
     reportPath?.let { path ->
         ReportPhotoDialog(onReport = { state.reportPhoto(path, it) }, onDismiss = { reportPath = null })
+    }
+    val myPhotos by state.myPhotos.collectAsState()
+    val photoInfo by state.photoInfo.collectAsState()
+    LaunchedEffect(gallery) { state.loadPhotoInfo(gallery.mapNotNull { it.path }) }
+    var deletePath by remember { mutableStateOf<String?>(null) }
+    deletePath?.let { path ->
+        DeletePhotoDialog(onDelete = { state.deleteOwnPhoto(path) }, onDismiss = { deletePath = null })
     }
     val day = remember(date) { LocalDate.parse(date) }
     val locale = LocalAppLocale.current
@@ -137,21 +148,19 @@ fun SidePhotosScreen(
             Spacer(Modifier.height(10.dp))
             val shown = gallery.getOrNull(pagerState.currentPage)
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // A placeholder (no AI photos on the China storefront) has no credit.
                 if (shown != null && !shown.isPlaceholder) {
-                    Icon(
-                        imageVector = if (shown.byGuests) Icons.Filled.PhotoCamera else Icons.Filled.AutoAwesome,
-                        contentDescription = null,
-                        tint = palette.sub,
-                        modifier = Modifier.size(13.dp),
+                    PhotoCredit(
+                        shown = shown,
+                        info = shown.path?.let { photoInfo[it] },
+                        mine = shown.path != null && shown.path in myPhotos,
+                        onDelete = { deletePath = shown.path },
+                        onReport = { reportPath = shown.path },
+                        onOpenLeaderboard = onOpenLeaderboard,
+                        onToggleLike = { shown.path?.let(state::togglePhotoLike) },
+                        modifier = Modifier.weight(1f),
                     )
-                    Spacer(Modifier.size(5.dp))
-                    Text(
-                        text = if (shown.byGuests) s.photoFromGuests else s.photoAiGenerated,
-                        color = palette.sub,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    shown.path?.let { path -> ReportPhotoLink(onClick = { reportPath = path }) }
+                } else {
                     Spacer(Modifier.weight(1f))
                 }
                 PageDots(count = gallery.size, current = pagerState.currentPage)

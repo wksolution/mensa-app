@@ -270,7 +270,7 @@
                 <img class="app-icon" src="app-icon.png" width="80" height="80" alt="Mensa Göttingen">
                 <h1>Privacy Policy</h1>
                 <p class="subtitle">Mensa Göttingen App</p>
-                <p class="last-updated">Last updated: December 04, 2026</p>
+                <p class="last-updated">Last updated: December 21, 2026</p>
             </div>
         </div>
 
@@ -555,9 +555,11 @@
                     <li><strong>Installation ID.</strong> When you first use the app, it creates a random identifier that is not derived from your name, phone number, account or device hardware. It is sent with ratings, photo uploads and reports so that each installation counts once per dish, to limit how many photos can be uploaded per day, and to stop installations that break the photo rules from uploading. Uninstalling the app or deleting its data discards the identifier.</li>
                     <li><strong>Photos.</strong> You can only upload a photo after accepting the photo rules shown in the app, and only photos taken with the camera inside the app (the app does not access your photo library). The app sends the photo to our backend, which shrinks it to at most 800 pixels and re-encodes it; this removes location data and other metadata. The photo is then sent to OpenAI (OpenAI, L.L.C., USA) to check automatically that it shows food and nothing inappropriate. Approved photos are stored by our hosting provider Supabase and shown to everyone using the app, next to the dish or side dish. If a photo is rejected, we do not store the image, only the result of the check, which we use to improve it.</li>
                     <li><strong>Ratings.</strong> Star ratings are stored with the installation ID. The app shows only the average and the number of ratings.</li>
+                    <li><strong>Photographer name and views.</strong> Under a photo the app shows a random photographer name (for example "Hungry Dumpling"). It is computed from the installation ID and cannot be turned back into it; the same installation always gets the same name, so photos by the same installation can be recognised as such. When a photo appears on your screen, the app counts one view of it, once per installation, together with the installation ID (your own photos are not counted). Only the photographer sees how many people saw their photos; views are also kept per day for 60 days for the weekly numbers.</li>
+                    <li><strong>Leaderboard and weekly report.</strong> The photo leaderboard lists photographers by their random names, with how many photos they took and how many people saw them. On Android, the app can also notify you once a week how many people saw your photos; the number is fetched from our backend with your installation ID. Both are on by default and can be turned off together under Settings → Photos → "Leaderboard &amp; weekly report"; your photos still show your photographer name.</li>
                     <li><strong>Reports.</strong> If you report a photo, we store the reason with your installation ID. A photo reported by several installations is removed automatically and reviewed by us; photos may also be removed without notice if they break the rules.</li>
                     <li><strong>Legal basis.</strong> Your consent when you accept the photo rules and upload a photo (Art. 6(1)(a) GDPR), and our legitimate interest in running the ratings and preventing abuse (Art. 6(1)(f) GDPR).</li>
-                    <li><strong>Deleting your photos.</strong> You can remove a photo you uploaded at any time: open it in the app and tap "Report"; reports from the installation that uploaded a photo remove it immediately. You can also email us (see section 12) with the dish and the date to have a photo, or the ratings of your installation, deleted.</li>
+                    <li><strong>Deleting your photos.</strong> You can delete a photo you uploaded at any time: open it in the app and tap "Delete" below it. This removes it from the app and deletes the image file; we keep only a record that the photo was withdrawn. You can also email us (see section 12) with the dish and the date to have a photo, or the ratings of your installation, deleted.</li>
                     <li><strong>Service providers.</strong> OpenAI only checks the photo on our behalf; see <a href="https://openai.com/policies/privacy-policy" target="_blank">OpenAI's privacy policy</a>. Supabase hosts our database and storage; see <a href="https://supabase.com/privacy" target="_blank">Supabase's privacy policy</a>.</li>
                 </ul>
             </div>
@@ -565,7 +567,7 @@
 
         <div class="footer">
             <p><strong>Mensa Göttingen App</strong></p>
-            <p>Privacy Policy | Last updated: December 04, 2026</p>
+            <p>Privacy Policy | Last updated: December 21, 2026</p>
             <p>For questions or concerns, contact us at <a href="mailto:sral1248@gmail.com">sral1248@gmail.com</a></p>
         </div>
     </div>

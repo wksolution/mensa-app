@@ -43,6 +43,7 @@ object Route {
     const val Favorites = "favorites"
     const val UpcomingFavorites = "favorites/upcoming"
     const val Settings = "settings"
+    const val Leaderboard = "photos/leaderboard"
     const val Sides = "sides/{date}"
     const val Desserts = "desserts/{date}"
     const val Side = "side/{date}/{key}"

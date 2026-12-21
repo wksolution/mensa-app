@@ -38,7 +38,12 @@ import com.lkaesberg.mensaapp.data.UserRole
 import com.lkaesberg.mensaapp.i18n.LocalStrings
 import com.lkaesberg.mensaapp.i18n.roleLong
 import com.lkaesberg.mensaapp.ui.MensaTheme
+import com.lkaesberg.mensaapp.ui.components.LinkDevicesDialog
 import com.lkaesberg.mensaapp.ui.components.PrivacyPolicyLink
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
 import com.lkaesberg.mensaapp.ui.components.MTopBar
 
 @Composable
@@ -55,16 +60,14 @@ fun SettingsScreen(
     val canteens by state.canteens.collectAsState()
     val disabledCanteenIds by state.disabledCanteenIds.collectAsState()
     var notifyFavorites by remember { mutableStateOf(settings.getBoolean("notif_favorites", false)) }
-    var leadDays by remember { mutableStateOf(settings.getInt("notif_lead_days", 3)) }
     var notifyHour by remember { mutableStateOf(settings.getInt("notif_time_hour", 9)) }
     var onlyHomeCanteen by remember { mutableStateOf(settings.getBoolean("notif_only_home", false)) }
 
     fun saveAndReschedule() {
         settings.putBoolean("notif_favorites", notifyFavorites)
-        settings.putInt("notif_lead_days", leadDays)
         settings.putInt("notif_time_hour", notifyHour)
         settings.putBoolean("notif_only_home", onlyHomeCanteen)
-        state.notificationScheduler.setEnabled(notifyFavorites, leadDays, notifyHour)
+        state.notificationScheduler.setEnabled(notifyFavorites, notifyHour)
     }
 
     val s = LocalStrings.current
@@ -188,30 +191,6 @@ fun SettingsScreen(
             }
             DividerLine()
             Column(modifier = Modifier.background(palette.surface).padding(16.dp)) {
-                Text(s.settingsLeadDays, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text(s.settingsLeadDaysHint, color = palette.sub, fontSize = 11.sp)
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    val options = listOf(0, 1, 3, 7).zip(s.settingsLeadDayOptions)
-                    options.forEach { (days, label) ->
-                        val active = leadDays == days
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(100.dp))
-                                .background(if (active) palette.forest else palette.paper)
-                                .border(1.dp, if (active) Color.Transparent else palette.hair, RoundedCornerShape(100.dp))
-                                .clickable { leadDays = days; saveAndReschedule() }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(label, color = if (active) palette.onAccent else palette.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-            DividerLine()
-            Column(modifier = Modifier.background(palette.surface).padding(16.dp)) {
                 Text(s.settingsHourOfDay, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 Text(s.settingsHourHint, color = palette.sub, fontSize = 11.sp)
                 Spacer(Modifier.height(10.dp))
@@ -297,6 +276,60 @@ fun SettingsScreen(
                 }
             }
             } // end notification section
+
+            // One switch for both: on the photo leaderboard, and the Sunday report.
+            val photoStatsOn by state.photoStatsOn.collectAsState()
+            val pushes = state.notificationScheduler.isSupported()
+            SectionHeader(s.community.settingsPhotoSection)
+            SettingRow(
+                s.community.settingsPhotoStats,
+                if (pushes) s.community.settingsPhotoStatsHint else s.community.settingsPhotoStatsHintNoPush,
+                checked = photoStatsOn,
+                last = true,
+                onChange = { on ->
+                    state.setPhotoStatsOn(on)
+                    if (on && pushes && !state.notificationScheduler.isPermitted()) {
+                        requestNotificationPermission { /* the report waits until it's allowed */ }
+                    }
+                },
+            )
+            if (photoStatsOn && pushes && !state.notificationScheduler.isPermitted()) {
+                Text(
+                    text = s.settingsNotificationsBlocked,
+                    color = palette.closed,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    modifier = Modifier.background(palette.surface).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                )
+            }
+
+            // Same photos, likes, ratings and favourites on another device.
+            val linked by state.deviceSync.linked.collectAsState()
+            var linking by remember { mutableStateOf(false) }
+            SectionHeader(s.sync.section)
+            DividerLine()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(palette.surface)
+                    .clickable { linking = true }
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(s.sync.row, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(if (linked) s.sync.rowHintLinked else s.sync.rowHint, color = palette.sub, fontSize = 11.sp)
+                }
+                Icon(Icons.Filled.Devices, contentDescription = null, tint = palette.forest, modifier = Modifier.size(20.dp))
+            }
+            DividerLine()
+            if (linking) {
+                LinkDevicesDialog(
+                    createCode = state::createLinkCode,
+                    linkWithCode = state::linkWithCode,
+                    onDismiss = { linking = false },
+                )
+            }
 
             SectionHeader(s.settingsLegalSection)
             DividerLine()

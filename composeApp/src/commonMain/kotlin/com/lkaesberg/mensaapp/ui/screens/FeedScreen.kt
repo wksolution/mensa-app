@@ -1,5 +1,6 @@
 package com.lkaesberg.mensaapp.ui.screens
 
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,12 +31,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
+import com.lkaesberg.mensaapp.photo.photoCaptureSupported
+import com.lkaesberg.mensaapp.ui.components.aiImageUrl
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -170,6 +175,8 @@ fun FeedScreen(
 
     val tz = remember { TimeZone.currentSystemDefault() }
     val today = remember(Clock.System.todayIn(tz)) { Clock.System.todayIn(tz) }
+    // "Pictures marked KI are made up": until it's closed, on today's page.
+    var photoHintClosed by remember { mutableStateOf(state.settings.getBoolean(PHOTO_HINT_CLOSED_KEY, false)) }
     // Every day the feed can show: the days with a plan from two weeks back
     // (to look something up) to the last one the plan covers, and today. A day
     // without a plan — a Sunday, a holiday — isn't one of them, so the date
@@ -496,6 +503,16 @@ fun FeedScreen(
                                 TimeSeparator(label = word + hours.orEmpty())
                             }
                         }
+                        if (pageDate == today && photoCaptureSupported && !photoHintClosed &&
+                            meals.any { it.meals?.photoPaths.isNullOrEmpty() && aiImageUrl(it.meals) != null }
+                        ) {
+                            item(key = "photo-hint") {
+                                GeneratedPhotoHint(onClose = {
+                                    photoHintClosed = true
+                                    state.settings.putBoolean(PHOTO_HINT_CLOSED_KEY, true)
+                                })
+                            }
+                        }
                         // Already in MenuStructure.feedOrder: mains, staples, sides, desserts.
                         // Desserts need no header: the card itself is labelled "Dessert".
                         val bySection = meals.groupBy { MenuStructure.sectionOf(it, staples) }
@@ -557,6 +574,40 @@ fun FeedScreen(
                 }
                 }
             }
+        }
+    }
+}
+
+private const val PHOTO_HINT_CLOSED_KEY = "feed_photo_hint_closed"
+
+/** Says what the camera tag on the cards means and asks for real photos. */
+@Composable
+private fun GeneratedPhotoHint(onClose: () -> Unit) {
+    val palette = MensaTheme.palette
+    val s = com.lkaesberg.mensaapp.i18n.LocalStrings.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(palette.moss)
+            .padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(Icons.Filled.PhotoCamera, contentDescription = null, tint = palette.forest, modifier = Modifier.size(18.dp))
+        Text(
+            text = s.community.photoFeedHint,
+            color = palette.forestDark,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f),
+        )
+        Box(
+            modifier = Modifier.size(32.dp).clip(CircleShape).clickable(onClick = onClose),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Close, contentDescription = s.done, tint = palette.sub, modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -698,6 +749,7 @@ private fun StatusRow(
 ) {
     val palette = MensaTheme.palette
     val occupancyMap by state.occupancy.collectAsState()
+    val occupancyProfile by state.occupancyProfile.collectAsState()
     val isOpen = canteen?.let { state.openNow(it) } ?: false
     val closesAt = canteen?.let { state.closesAt(it) }
     val s = com.lkaesberg.mensaapp.i18n.LocalStrings.current
@@ -705,11 +757,9 @@ private fun StatusRow(
     val statusColor = if (isOpen) palette.open else palette.closed
     // How busy it is compared to usual, while open. It takes the dish count's
     // place: on a day with two services the switch below counts the dishes.
-    val busy = when (canteen?.id?.let { occupancyMap[it] }?.takeIf { isOpen }?.statusKey) {
-        "schwacher_als_sonst" -> s.occupancyWeakerShort
-        "starker_als_sonst" -> s.occupancyStrongerShort
-        else -> null
-    }
+    val busy = canteen?.id?.takeIf { isOpen }
+        ?.let { state.liveOccupancy(it, occupancyMap, occupancyProfile) }
+        ?.let { com.lkaesberg.mensaapp.ui.components.occupancyShort(it.level, s) }
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 0.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -913,21 +963,25 @@ private fun DatePickerSheet(
         },
     )
     val s = com.lkaesberg.mensaapp.i18n.LocalStrings.current
-    androidx.compose.material3.DatePickerDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = {
-                val millis = state.selectedDateMillis ?: return@TextButton
-                val picked = kotlinx.datetime.Instant.fromEpochMilliseconds(millis)
-                    .toLocalDateTime(TimeZone.UTC).date
-                onPick(picked)
-            }) { Text("OK") }
-        },
-        dismissButton = {
-            androidx.compose.material3.TextButton(onClick = onDismiss) { Text(s.back) }
-        },
-    ) {
-        androidx.compose.material3.DatePicker(state = state)
+    // Dialogs and sheets are their own layer: the web app's page-wide SelectionContainer
+    // (wasmJsMain/main.kt) must not reach in, a press on their text crashes it there.
+    DisableSelection {
+        androidx.compose.material3.DatePickerDialog(
+            onDismissRequest = onDismiss,
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    val millis = state.selectedDateMillis ?: return@TextButton
+                    val picked = kotlinx.datetime.Instant.fromEpochMilliseconds(millis)
+                        .toLocalDateTime(TimeZone.UTC).date
+                    onPick(picked)
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = onDismiss) { Text(s.back) }
+            },
+        ) {
+            androidx.compose.material3.DatePicker(state = state)
+        }
     }
 }
 

@@ -92,7 +92,6 @@ class EnglishTextTest {
         assertEquals(listOf("Student", "Staff", "Guest"), UserRole.entries.map { StringsEn.roleShort(it) })
         assertEquals(listOf("Studi", "Bedi.", "Gast"), UserRole.entries.map { StringsDe.roleShort(it) })
         assertEquals("Studierend", StringsDe.roleLong(UserRole.Studierend))
-        assertEquals(StringsDe.settingsLeadDayOptions.size, StringsEn.settingsLeadDayOptions.size)
     }
 
     @Test

@@ -4,11 +4,13 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +24,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lkaesberg.mensaapp.AiImagery
+import com.lkaesberg.mensaapp.i18n.LocalStrings
 import com.lkaesberg.mensaapp.Meal
 import com.lkaesberg.mensaapp.SupabaseConfig
 import com.lkaesberg.mensaapp.data.MenuStructure
@@ -40,11 +43,19 @@ fun Plate(
     size: Dp,
     radius: Dp = 12.dp,
     modifier: Modifier = Modifier,
+    /**
+     * The dish can get a photo now: a generated picture gets a small camera
+     * tag asking for a real one (the cards in lists). That it is generated is
+     * said on the dish's page.
+     */
+    askForPhoto: Boolean = false,
 ) {
     val palette = MensaTheme.palette
     val url = remember(meal?.id, meal?.photoPaths, meal?.imagePath, meal?.imagePathGeneric) {
         plateUrl(meal)
     }
+    val guestPath = meal?.photoPaths?.firstOrNull()
+    TrackPhotoSeen(guestPath)
     Box(
         modifier = modifier
             .size(size)
@@ -65,6 +76,30 @@ fun Plate(
         } else {
             PlatePlaceholder(palette.moss, palette.forest, modifier = Modifier.fillMaxSize())
         }
+        if (askForPhoto && guestPath == null && aiImageUrl(meal) != null) {
+            AddPhotoBadge(Modifier.align(Alignment.BottomEnd).padding(4.dp))
+        }
+    }
+}
+
+/** A small camera tag: this dish still needs a real photo. */
+@Composable
+fun AddPhotoBadge(modifier: Modifier = Modifier) {
+    val palette = MensaTheme.palette
+    Box(
+        modifier = modifier
+            .size(22.dp)
+            .clip(RoundedCornerShape(100.dp))
+            .background(palette.forest)
+            .border(1.5.dp, Color.White, RoundedCornerShape(100.dp)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Filled.PhotoCamera,
+            contentDescription = LocalStrings.current.community.photoAddBadge,
+            tint = Color.White,
+            modifier = Modifier.size(12.dp),
+        )
     }
 }
 
@@ -114,6 +149,7 @@ fun SidePhoto(
 ) {
     val palette = MensaTheme.palette
     val url = remember(name, guestPath) { guestPath?.let(::storageUrl) ?: sideAiImageUrl(name) }
+    TrackPhotoSeen(guestPath)
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(radius))

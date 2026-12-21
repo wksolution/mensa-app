@@ -95,6 +95,7 @@ internal class OfflineCache(private val store: Settings) {
 
         const val CANTEENS = "canteens"
         const val HOURS = "hours"
+        const val OCCUPANCY_PROFILE = "occupancy_profile"
         const val PLAN = "plan"
         fun prices(canteenId: String) = "prices_$canteenId"
 

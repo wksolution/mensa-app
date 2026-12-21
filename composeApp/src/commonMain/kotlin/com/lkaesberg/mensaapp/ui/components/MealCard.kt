@@ -53,6 +53,11 @@ import com.lkaesberg.mensaapp.i18n.alternativesFor
 import com.lkaesberg.mensaapp.i18n.sidesFor
 import com.lkaesberg.mensaapp.i18n.titleFor
 import com.lkaesberg.mensaapp.ui.MensaTheme
+import com.lkaesberg.mensaapp.photo.photoCaptureSupported
+import kotlin.time.Clock
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import com.lkaesberg.mensaapp.ui.MonoNumericStyle
 
 /**
@@ -123,7 +128,15 @@ fun MealCard(
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Plate(meal = mealDate.meals, size = PlateSize, radius = 12.dp)
+        // A real photo can be taken today (or for yesterday evening): the
+        // camera tag on a generated picture asks for one.
+        val askForPhoto = remember(mealDate.servedOn, isDeactivated) {
+            val day = runCatching { LocalDate.parse(mealDate.servedOn) }.getOrNull()
+            val today = Clock.System.todayIn(TimeZone.currentSystemDefault())
+            photoCaptureSupported && !isDeactivated && !MenuStructure.isCounter(mealDate) &&
+                day != null && day.toEpochDays() in (today.toEpochDays() - 1)..today.toEpochDays()
+        }
+        Plate(meal = mealDate.meals, size = PlateSize, radius = 12.dp, askForPhoto = askForPhoto)
         // As tall as the picture: kind, counter, rating and price on top, the
         // name under it, and on the bottom line what comes with the dish, with
         // the favourite star at its end. (Larger system fonts make it grow.)

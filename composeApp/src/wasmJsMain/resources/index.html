@@ -41,6 +41,68 @@
     <!-- Styles -->
     <link type="text/css" rel="stylesheet" href="styles.css">
     
+    <!-- Loading screen control. Runs before the app script so it also sees the app failing to start.
+         The loading screen stays until the app has drawn its first frame (main.kt calls mensaAppReady):
+         the WebAssembly is several MB, so hiding it on window "load" left a white page on slow
+         connections, and for good when the app could not start at all. -->
+    <script>
+        (function () {
+            var ready = false;
+            var failed = false;
+
+            function onBody(fn) {
+                if (document.body) fn(); else document.addEventListener('DOMContentLoaded', fn);
+            }
+
+            function showProblem(title, detail) {
+                if (ready) return;
+                onBody(function () {
+                    var box = document.getElementById('loading-problem');
+                    if (!box || ready) return;
+                    document.getElementById('loading-problem-title').textContent = title;
+                    document.getElementById('loading-problem-detail').textContent = detail;
+                    box.style.display = 'block';
+                });
+            }
+
+            function fail() {
+                if (ready || failed) return;
+                failed = true;
+                onBody(function () {
+                    var text = document.getElementById('loading-text');
+                    if (text && !ready) text.textContent = 'Mensa Göttingen';
+                });
+                showProblem('Die Seite konnte nicht geladen werden.',
+                    'Lade sie neu. Hilft das nicht, aktualisiere deinen Browser oder nutze die App.');
+            }
+
+            window.mensaAppReady = function () {
+                if (ready) return;
+                ready = true;
+                var loading = document.getElementById('loading');
+                if (!loading) return;
+                loading.style.transition = 'opacity 0.3s';
+                loading.style.opacity = '0';
+                setTimeout(function () { loading.remove(); }, 300);
+            };
+
+            if (typeof WebAssembly !== 'object') {
+                showProblem('Dein Browser ist zu alt für diese Seite.',
+                    'Aktualisiere ihn oder nutze die App aus dem App Store oder von Google Play.');
+                return;
+            }
+            window.addEventListener('error', function (e) {
+                // Failing images or fonts do not stop the app; only script errors do.
+                if (e && e.target && e.target !== window && e.target.tagName !== 'SCRIPT') return;
+                fail();
+            }, true);
+            window.addEventListener('unhandledrejection', fail);
+            setTimeout(function () {
+                if (!failed) showProblem('Das dauert länger als sonst.', 'Bei langsamer Verbindung kann das etwas dauern.');
+            }, 20000);
+        })();
+    </script>
+
     <!-- App Script -->
     <script type="application/javascript" src="composeApp.js"></script>
 </head>
@@ -63,23 +125,16 @@
     <div id="loading" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; background: #f5fafb; z-index: 9999;">
         <div style="text-align: center;">
             <div style="font-size: 48px; margin-bottom: 16px;">🍽️</div>
-            <div style="color: #006876; font-family: system-ui, sans-serif; font-size: 18px;">Mensa Göttingen wird geladen...</div>
+            <div id="loading-text" style="color: #006876; font-family: system-ui, sans-serif; font-size: 18px;">Mensa Göttingen wird geladen...</div>
             <div style="color: #6f797c; font-family: system-ui, sans-serif; font-size: 12px; margin-top: 8px;">Studierendenwerk Göttingen</div>
+            <!-- Shown by the loading screen control in <head> when the app is slow or fails to start -->
+            <div id="loading-problem" style="display: none; max-width: 320px; margin: 28px auto 0; padding: 0 24px; font-family: system-ui, sans-serif;">
+                <div id="loading-problem-title" style="color: #1b1c1a; font-size: 15px; font-weight: 600;"></div>
+                <div id="loading-problem-detail" style="color: #6f797c; font-size: 13px; margin-top: 6px; line-height: 1.4;"></div>
+                <button type="button" onclick="location.reload()" style="margin-top: 16px; padding: 10px 22px; border: 0; border-radius: 999px; background: #006876; color: #fff; font: 600 14px system-ui, sans-serif; cursor: pointer;">Neu laden</button>
+            </div>
         </div>
     </div>
-    <script>
-        // Hide loading indicator when app is ready
-        window.addEventListener('load', function() {
-            setTimeout(function() {
-                var loading = document.getElementById('loading');
-                if (loading) {
-                    loading.style.transition = 'opacity 0.3s';
-                    loading.style.opacity = '0';
-                    setTimeout(function() { loading.remove(); }, 300);
-                }
-            }, 500);
-        });
-    </script>
 
     <!-- App download banner: detect platform and link to the matching store -->
     <script>

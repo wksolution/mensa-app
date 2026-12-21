@@ -36,6 +36,18 @@
 // — a trigger takes it out of the gallery. Guests' reports: see report_photo
 // and the photo_reports_open view in the migration.
 //
+// Deleting your own photo:
+//
+//   DELETE /functions/v1/meal-photo-upload?path=<storage path>&device_id=<uuid>
+//
+//   200 { status: "deleted" }   gone from the galleries and from storage (also
+//                               when it was already gone)
+//   403 { status: "error" }     the photo was uploaded by another install
+//
+// The row stays, as status 'hidden' with reason 'withdrawn': it doesn't count
+// towards the upload ban. A photo already taken down after reports is left
+// for review as it is.
+//
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENAI_API_KEY.
 // Optional: DECISION_MODEL (gpt-6-luna), DEVICE_DAILY_LIMIT (10),
 // PHOTO_DAILY_CAP (300), BAN_AFTER_HIDDEN (2), PHOTO_MEAL_MIN (0.8), PHOTO_INAPPROPRIATE_MAX (0.2),
@@ -70,7 +82,7 @@ const MAX_SIDE_NAME = 300;
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'POST, DELETE, OPTIONS',
 };
 
 function json(body: unknown, status = 200): Response {
@@ -205,8 +217,49 @@ async function askDecisions(apiKey: string, body: Record<string, unknown>): Prom
   throw lastErr;
 }
 
+/** The uploader deletes their own photo (see the header). */
+async function deleteOwnPhoto(url: URL): Promise<Response> {
+  const deviceId = (url.searchParams.get('device_id') ?? '').toLowerCase();
+  const path = url.searchParams.get('path') ?? '';
+  if (!UUID_RE.test(deviceId)) return fail(400, 'device_id must be a UUID');
+  if (!path.startsWith(`${FOLDER}/`) || path.includes('..')) return fail(400, 'not a guest photo');
+
+  const { data: photo, error } = await supabase
+    .from('meal_photos')
+    .select('id, device_id, status, reason')
+    .eq('path', path)
+    .maybeSingle();
+  if (error) throw error;
+  if (!photo) return json({ status: 'deleted' });
+  if (photo.device_id !== deviceId) return fail(403, 'not your photo');
+
+  if (photo.status === 'approved') {
+    // The trigger takes it out of the dish's (or side's) gallery.
+    const { error: upErr } = await supabase
+      .from('meal_photos')
+      .update({ status: 'hidden', reason: 'withdrawn' })
+      .eq('id', photo.id);
+    if (upErr) throw upErr;
+  } else if (photo.reason !== 'withdrawn') {
+    // Taken down after reports or by hand: not shown anyway, kept for review.
+    return json({ status: 'deleted' });
+  }
+  const rm = await supabase.storage.from(BUCKET).remove([path]);
+  if (rm.error) log('storage remove failed', rm.error);
+  log(`🗑 ${path} withdrawn by its uploader`);
+  return json({ status: 'deleted' });
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method === 'DELETE') {
+    try {
+      return await deleteOwnPhoto(new URL(req.url));
+    } catch (e) {
+      log('delete failed', e);
+      return fail(500, 'server error');
+    }
+  }
   if (req.method !== 'POST') return fail(405, 'POST a JPEG');
 
   const apiKey = Deno.env.get('OPENAI_API_KEY');

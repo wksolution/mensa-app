@@ -120,7 +120,6 @@ fun OnboardingScreen(
                         state.settings.putBoolean("notif_favorites", true)
                         state.notificationScheduler.setEnabled(
                             enabled = true,
-                            leadDays = state.settings.getInt("notif_lead_days", 3),
                             hourOfDay = state.settings.getInt("notif_time_hour", 9),
                         )
                         requestNotificationPermission { granted ->
@@ -128,7 +127,6 @@ fun OnboardingScreen(
                                 state.settings.putBoolean("notif_favorites", false)
                                 state.notificationScheduler.setEnabled(
                                     enabled = false,
-                                    leadDays = state.settings.getInt("notif_lead_days", 3),
                                     hourOfDay = state.settings.getInt("notif_time_hour", 9),
                                 )
                             }

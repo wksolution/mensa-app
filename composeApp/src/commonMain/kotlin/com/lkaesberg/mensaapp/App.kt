@@ -1,5 +1,6 @@
 package com.lkaesberg.mensaapp
 
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -117,6 +119,7 @@ fun App(
       CompositionLocalProvider(
           LocalStrings provides stringsFor(locale),
           LocalAppLocale provides locale,
+          com.lkaesberg.mensaapp.ui.components.LocalPhotoSeen provides state::notePhotoSeen,
       ) {
         val navController = rememberNavController()
         val scope = rememberCoroutineScope()
@@ -204,6 +207,7 @@ fun App(
                     sideKey = key,
                     onBack = { navController.popBackStackSafely() },
                     onAddPhoto = { navController.navigateSafely(Route.sidePhoto(date, key)) },
+                    onOpenLeaderboard = { navController.navigateSafely(Route.Leaderboard) },
                 )
             }
             composable(
@@ -219,7 +223,10 @@ fun App(
                     state = state,
                     date = date,
                     sideKey = key,
-                    onClose = { navController.popBackStackSafely() },
+                    onClose = {
+                        navController.popBackStackSafely()
+                        askForPhotoReportPermission(state, requestNotificationPermission)
+                    },
                 )
             }
             composable(Route.CanteenPicker) {
@@ -250,6 +257,7 @@ fun App(
                     dateId = dateId,
                     onBack = { navController.popBackStackSafely() },
                     onAddPhoto = { navController.navigateSafely(Route.mealPhoto(dateId)) },
+                    onOpenLeaderboard = { navController.navigateSafely(Route.Leaderboard) },
                     onOpenSide = { date, key -> navController.navigateSafely(Route.side(date, key)) },
                 )
             }
@@ -261,7 +269,10 @@ fun App(
                 MealPhotoScreen(
                     state = state,
                     dateId = dateId,
-                    onClose = { navController.popBackStackSafely() },
+                    onClose = {
+                        navController.popBackStackSafely()
+                        askForPhotoReportPermission(state, requestNotificationPermission)
+                    },
                 )
             }
             composable(Route.Search) {
@@ -285,6 +296,12 @@ fun App(
                     state = state,
                     onBack = { navController.popBackStackSafely() },
                     onOpenMealDetail = { md -> navController.navigateSafely(Route.mealDetail(md.id)) },
+                )
+            }
+            composable(Route.Leaderboard) {
+                com.lkaesberg.mensaapp.ui.screens.LeaderboardScreen(
+                    state = state,
+                    onBack = { navController.popBackStackSafely() },
                 )
             }
             composable(Route.Settings) {
@@ -332,7 +349,8 @@ private fun MenuSheet(
     onNavigate: (String) -> Unit,
 ) {
     val palette = MensaTheme.palette
-    val sheetState = rememberModalBottomSheetState()
+    // Opens all the way: with six entries, half height hides the last ones.
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
     fun dismissThen(action: () -> Unit) {
         scope.launch {
@@ -341,27 +359,48 @@ private fun MenuSheet(
         }
     }
     val s = LocalStrings.current
-    ModalBottomSheet(
-        onDismissRequest = onClose,
-        sheetState = sheetState,
-        containerColor = palette.paper,
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Text(
-                text = if (s == com.lkaesberg.mensaapp.i18n.StringsDe) "Menü" else "Menu",
-                color = palette.ink,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.3).sp,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-            MenuItem(s.pickCanteen, if (s == com.lkaesberg.mensaapp.i18n.StringsDe) "Standorte" else "Locations", Icons.Filled.Apartment) { dismissThen { onNavigate(Route.CanteenPicker) } }
-            MenuItem(s.favorites, if (s == com.lkaesberg.mensaapp.i18n.StringsDe) "Lieblingsgerichte verwalten" else "Manage favorite dishes", Icons.Filled.Star) { dismissThen { onNavigate(Route.Favorites) } }
-            MenuItem(s.allMealsArchive, if (s == com.lkaesberg.mensaapp.i18n.StringsDe) "Im gesamten Archiv suchen" else "Search the full archive", Icons.Filled.Inventory2) { dismissThen { onNavigate(Route.Archive) } }
-            MenuItem(s.dishStats, if (s == com.lkaesberg.mensaapp.i18n.StringsDe) "Häufigkeit + zuletzt gesehen" else "Frequency & last seen", Icons.Filled.Analytics) { dismissThen { onNavigate(Route.DishStats) } }
-            MenuItem(s.settings, if (s == com.lkaesberg.mensaapp.i18n.StringsDe) "Personenkreis, Erscheinungsbild, Push" else "Group, appearance, push", Icons.Filled.Settings) { dismissThen { onNavigate(Route.Settings) } }
+    // Dialogs and sheets are their own layer: the web app's page-wide SelectionContainer
+    // (wasmJsMain/main.kt) must not reach in, a press on their text crashes it there.
+    DisableSelection {
+        ModalBottomSheet(
+            onDismissRequest = onClose,
+            sheetState = sheetState,
+            containerColor = palette.paper,
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                Text(
+                    text = if (s == com.lkaesberg.mensaapp.i18n.StringsDe) "Menü" else "Menu",
+                    color = palette.ink,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.3).sp,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                MenuItem(s.pickCanteen, if (s == com.lkaesberg.mensaapp.i18n.StringsDe) "Standorte" else "Locations", Icons.Filled.Apartment) { dismissThen { onNavigate(Route.CanteenPicker) } }
+                MenuItem(s.favorites, if (s == com.lkaesberg.mensaapp.i18n.StringsDe) "Lieblingsgerichte verwalten" else "Manage favorite dishes", Icons.Filled.Star) { dismissThen { onNavigate(Route.Favorites) } }
+                MenuItem(s.allMealsArchive, if (s == com.lkaesberg.mensaapp.i18n.StringsDe) "Im gesamten Archiv suchen" else "Search the full archive", Icons.Filled.Inventory2) { dismissThen { onNavigate(Route.Archive) } }
+                MenuItem(s.dishStats, if (s == com.lkaesberg.mensaapp.i18n.StringsDe) "Häufigkeit + zuletzt gesehen" else "Frequency & last seen", Icons.Filled.Analytics) { dismissThen { onNavigate(Route.DishStats) } }
+                MenuItem(s.community.leaderboardTitle, s.community.leaderboardMenuHint, Icons.Filled.EmojiEvents) { dismissThen { onNavigate(Route.Leaderboard) } }
+                MenuItem(s.settings, if (s == com.lkaesberg.mensaapp.i18n.StringsDe) "Personenkreis, Erscheinungsbild, Push" else "Group, appearance, push", Icons.Filled.Settings) { dismissThen { onNavigate(Route.Settings) } }
+            }
         }
     }
+}
+
+/**
+ * After the first photo, once: the weekly report on it needs notifications,
+ * which are otherwise only asked for with the favourite reminders.
+ */
+private fun askForPhotoReportPermission(
+    state: MealsAppState,
+    requestNotificationPermission: ((granted: Boolean) -> Unit) -> Unit,
+) {
+    val scheduler = state.notificationScheduler
+    if (!scheduler.isSupported() || scheduler.isPermitted()) return
+    if (!state.photoStatsOn.value || state.myPhotos.value.isEmpty()) return
+    if (state.settings.getBoolean("photo_report_permission_asked", false)) return
+    state.settings.putBoolean("photo_report_permission_asked", true)
+    requestNotificationPermission { }
 }
 
 @Composable

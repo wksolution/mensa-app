@@ -1,19 +1,31 @@
 package com.lkaesberg.mensaapp
 
 import com.lkaesberg.mensaapp.community.CommunityRepository
+import com.lkaesberg.mensaapp.community.LeaderboardRow
+import com.lkaesberg.mensaapp.community.PhotoInfo
+import com.lkaesberg.mensaapp.community.PhotoStats
 import com.lkaesberg.mensaapp.community.UploadResult
+import com.lkaesberg.mensaapp.community.adoptDeviceId
 import com.lkaesberg.mensaapp.community.deviceIdFrom
+import com.lkaesberg.mensaapp.sync.DeviceSync
+import com.lkaesberg.mensaapp.sync.LinkCode
+import com.lkaesberg.mensaapp.sync.LinkResult
 import com.lkaesberg.mensaapp.data.CanteenInfo
 import com.lkaesberg.mensaapp.data.CanteenStaticData
 import com.lkaesberg.mensaapp.data.Locale
 import com.lkaesberg.mensaapp.data.MenuStructure
+import com.lkaesberg.mensaapp.data.Occupancy
+import com.lkaesberg.mensaapp.data.OccupancySlot
 import com.lkaesberg.mensaapp.data.UserRole
 import com.lkaesberg.mensaapp.notifications.NotificationScheduler
+import com.lkaesberg.mensaapp.notifications.PHOTO_STATS_KEY
 import com.russhwolf.settings.Settings
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
@@ -24,6 +36,8 @@ import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -153,18 +167,13 @@ class MealsAppState(
     private val _canteenHours = MutableStateFlow<Map<String, List<CanteenHours>>>(emptyMap())
     val canteenHours: StateFlow<Map<String, List<CanteenHours>>> = _canteenHours.asStateFlow()
 
-    /** Latest occupancy snapshot per canteen id. */
-    private val _occupancy = MutableStateFlow<Map<String, CanteenOccupancy>>(emptyMap())
-    val occupancy: StateFlow<Map<String, CanteenOccupancy>> = _occupancy.asStateFlow()
+    /** Each canteen's occupancy snapshots of the last [OCCUPANCY_LOOKBACK], oldest first. */
+    private val _occupancy = MutableStateFlow<Map<String, List<CanteenOccupancy>>>(emptyMap())
+    val occupancy: StateFlow<Map<String, List<CanteenOccupancy>>> = _occupancy.asStateFlow()
 
-    /**
-     * Today's occupancy time-series for the currently-selected canteen.
-     * One row per 30-minute sync. Loaded lazily by [loadOccupancyTodayForSelected]
-     * — the mobile app sticks with the single latest snapshot, only the web
-     * crowd panel renders the full curve.
-     */
-    private val _occupancyToday = MutableStateFlow<List<CanteenOccupancy>>(emptyList())
-    val occupancyToday: StateFlow<List<CanteenOccupancy>> = _occupancyToday.asStateFlow()
+    /** Each canteen's usual day by quarter hour ([com.lkaesberg.mensaapp.data.Occupancy.dayCurve]). */
+    private val _occupancyProfile = MutableStateFlow<Map<String, List<OccupancySlot>>>(emptyMap())
+    val occupancyProfile: StateFlow<Map<String, List<OccupancySlot>>> = _occupancyProfile.asStateFlow()
 
     fun refreshHoursAndOccupancy(scope: CoroutineScope, force: Boolean = false): List<Job> = listOfNotNull(
         refresh(scope, OfflineCache.HOURS, ShelfLife.basics, force) {
@@ -177,12 +186,37 @@ class MealsAppState(
             true
         },
         refresh(scope, OCCUPANCY, ShelfLife.occupancy, force) {
-            // Empty outside opening hours: that is an answer too.
-            val rows = answer("occupancy") { repository.fetchOccupancyLatest() } ?: return@refresh false
-            _occupancy.value = rows.associateBy { it.canteenId }
+            // Empty outside opening hours (or while the sync is down): that is an answer too.
+            val since = Clock.System.now() - OCCUPANCY_LOOKBACK
+            val rows = answer("occupancy") { repository.fetchOccupancyRecent(since) } ?: return@refresh false
+            _occupancy.value = rows.groupBy { it.canteenId }
+            true
+        },
+        refresh(scope, OfflineCache.OCCUPANCY_PROFILE, ShelfLife.basics, force) {
+            val rows = answer("occupancy profile") { repository.fetchOccupancyProfile() } ?: return@refresh false
+            if (rows.isNotEmpty()) {
+                _occupancyProfile.value = rows.groupBy { it.canteenId }
+                cache.write(OfflineCache.OCCUPANCY_PROFILE, ListSerializer(OccupancySlot.serializer()), rows)
+            }
             true
         },
     )
+
+    /** How busy [canteenId] is right now against its usual day; null when that can't be told. */
+    fun liveOccupancy(
+        canteenId: String,
+        recent: Map<String, List<CanteenOccupancy>>,
+        profile: Map<String, List<OccupancySlot>>,
+    ): Occupancy.Live? {
+        val now = nowDt()
+        return Occupancy.live(
+            recent = recent[canteenId].orEmpty(),
+            slots = profile[canteenId].orEmpty(),
+            now = Clock.System.now(),
+            dayOfWeek = now.dayOfWeek.isoDayNumber,
+            minuteOfDay = now.hour * 60 + now.minute,
+        )
+    }
 
     /** The server's answer, or null when there was none (no network, an error): what's known then stays. */
     private suspend fun <T> answer(what: String, ask: suspend () -> T): T? = try {
@@ -192,14 +226,6 @@ class MealsAppState(
     } catch (e: Throwable) {
         println("Error fetching $what: ${e.message}")
         null
-    }
-
-    fun loadOccupancyTodayForSelected(scope: CoroutineScope) {
-        val canteen = _selectedCanteen.value ?: return
-        val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).date
-        scope.launch {
-            _occupancyToday.value = repository.getOccupancyForDay(canteen.id, today)
-        }
     }
 
     /** Canteen IDs the user has hidden from picker / upcoming-favourite lists. */
@@ -228,8 +254,21 @@ class MealsAppState(
         const val PHOTO_TERMS_KEY = "photo_terms_accepted_v1"
         const val HIDDEN_PHOTOS_KEY = "hidden_photos"
         const val MAX_HIDDEN_PHOTOS = 200
+        const val MY_PHOTOS_KEY = "my_photos"
+        const val MAX_MY_PHOTOS = 200
+        const val SEEN_PHOTOS_KEY = "seen_photos"
+        /** Photos remembered as counted; an older one seen again counts once more. */
+        const val MAX_SEEN_PHOTOS = 1500
+        /** Views are sent in batches, this long after the first unsent one. */
+        val VIEWS_FLUSH_DELAY = 4.seconds
+        /** Own photos' view counts are asked for again after this long. */
+        val PHOTO_INFO_REFRESH = 1.minutes
+        /** Whether the server already knows the last change of [PHOTO_STATS_KEY]. */
+        const val PHOTO_STATS_SYNCED_KEY = "photo_stats_synced"
         val RELOAD_SHOWN_AT_LEAST = 600.milliseconds
         const val OCCUPANCY = "occupancy"
+        /** A little more than three snapshots, for [Occupancy.live]. */
+        val OCCUPANCY_LOOKBACK = 20.minutes
         const val UPCOMING = "upcoming"
         /** Plans of other canteens kept from earlier in the session. */
         const val SEEN_PLANS = 3
@@ -250,7 +289,40 @@ class MealsAppState(
 
     // ─── community photos & ratings ───
 
-    val community = CommunityRepository(SupabaseProvider.client().postgrest, deviceIdFrom(settings))
+    /** Replaced when this device connects to another one and takes over its id. */
+    var community = CommunityRepository(SupabaseProvider.client().postgrest, deviceIdFrom(settings))
+        private set
+
+    /** Connecting devices with a code, and the favourites of connected devices. */
+    val deviceSync = DeviceSync(SupabaseProvider.client().postgrest, settings, favoritesManager) { community.deviceId }
+
+    init {
+        favoritesManager.onLocalChange = { deviceSync.favoritesChanged(background) }
+    }
+
+    /** A code for another device to enter; null without an answer. */
+    suspend fun createLinkCode(): LinkCode? = deviceSync.createCode()
+
+    /**
+     * Enters another device's code. On success this device uses that one's id:
+     * its photos, likes, ratings and favourites are the same here from now on.
+     */
+    suspend fun linkWithCode(code: String): LinkResult = deviceSync.redeem(code) { shared ->
+        adoptDeviceId(settings, shared)
+        community = CommunityRepository(SupabaseProvider.client().postgrest, shared)
+        // What was known about photos and the leaderboard was for the old id.
+        _photoInfo.value = emptyMap()
+        photoInfoAsked.clear()
+        _leaderboard.value = emptyMap()
+        _myPhotoStats.value = null
+        refreshFromOtherDevices()
+    }
+
+    /** Own photos and ratings as the server has them, which includes the other connected devices'. */
+    private suspend fun refreshFromOtherDevices() {
+        community.myPhotoPaths()?.let { saveMyPhotos(it.reversed().toSet()) }
+        deviceSync.myRatings()?.let { rated -> saveMyRatings(rated.associate { it.mealId to it.stars }) }
+    }
 
     /** Stars this install gave, by meal id. Only kept locally, to show your own rating. */
     private val _myRatings = MutableStateFlow(loadMyRatings())
@@ -283,6 +355,8 @@ class MealsAppState(
     suspend fun uploadPhoto(mealDate: MealDate, jpeg: ByteArray): UploadResult {
         val result = community.uploadMealPhoto(mealDate.mealId, mealDate.id, jpeg)
         if (result is UploadResult.Approved) {
+            saveMyPhotos(_myPhotos.value + result.photoPath)
+            loadPhotoInfo(listOf(result.photoPath))
             patchMeal(mealDate.mealId) { it.copy(photoPaths = (listOf(result.photoPath) + it.photoPaths).take(MAX_PHOTOS)) }
         }
         return result
@@ -331,6 +405,46 @@ class MealsAppState(
         return true
     }
 
+    /**
+     * Guest photos this install uploaded and can delete. Kept on the device and
+     * matched with the server once per start ([refreshMyPhotos]), which also
+     * knows the ones uploaded before the app kept this list.
+     */
+    private val _myPhotos = MutableStateFlow(
+        settings.getStringOrNull(MY_PHOTOS_KEY).orEmpty().split(",").filter { it.isNotBlank() }.toSet(),
+    )
+    val myPhotos: StateFlow<Set<String>> = _myPhotos.asStateFlow()
+    private var myPhotosChecked = false
+
+    private fun saveMyPhotos(paths: Set<String>) {
+        val kept = paths.toList().takeLast(MAX_MY_PHOTOS).toSet()
+        _myPhotos.value = kept
+        settings.putString(MY_PHOTOS_KEY, kept.joinToString(","))
+    }
+
+    /** Asks the server which photos are this install's. Only installs that accepted the photo rules can have any. */
+    private fun refreshMyPhotos(scope: CoroutineScope) {
+        if (myPhotosChecked || !_photoTermsAccepted.value) return
+        myPhotosChecked = true
+        scope.launch {
+            val paths = community.myPhotoPaths()
+            if (paths == null) myPhotosChecked = false else saveMyPhotos(paths.reversed().toSet())
+        }
+    }
+
+    /** Deletes a photo this install uploaded, for everyone; false when the server didn't confirm it. */
+    suspend fun deleteOwnPhoto(path: String): Boolean {
+        if (!community.deleteOwnPhoto(path)) return false
+        saveMyPhotos(_myPhotos.value - path)
+        // Copies of the menu on the device may still list it until their next reload.
+        val hidden = (_hiddenPhotos.value - path + path).toList().takeLast(MAX_HIDDEN_PHOTOS).toSet()
+        _hiddenPhotos.value = hidden
+        settings.putString(HIDDEN_PHOTOS_KEY, hidden.joinToString(","))
+        patchMeals { meal -> if (path in meal.photoPaths) meal.copy(photoPaths = meal.photoPaths - path) else meal }
+        _sidePhotos.value = _sidePhotos.value.mapValues { (_, paths) -> paths - path }
+        return true
+    }
+
     /** Drops photos this install reported from freshly loaded menus. */
     private fun List<MealDate>.withoutHiddenPhotos(): List<MealDate> {
         val hidden = _hiddenPhotos.value
@@ -346,10 +460,143 @@ class MealsAppState(
     suspend fun uploadSidePhoto(name: String, jpeg: ByteArray): UploadResult {
         val result = community.uploadSidePhoto(name, jpeg)
         if (result is UploadResult.Approved) {
+            saveMyPhotos(_myPhotos.value + result.photoPath)
+            loadPhotoInfo(listOf(result.photoPath))
             val key = MenuStructure.sideKey(name)
             _sidePhotos.value += key to (listOf(result.photoPath) + _sidePhotos.value[key].orEmpty()).take(MAX_PHOTOS)
         }
         return result
+    }
+
+    // ─── who took a photo, how often it was seen, the leaderboard ───
+
+    /** For updates that outlive the screen that started them (view counts, photo info). */
+    private val background = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    private val _photoInfo = MutableStateFlow<Map<String, PhotoInfo>>(emptyMap())
+    /** Photographer (and for own photos the views) by photo path, for the photos shown so far. */
+    val photoInfo: StateFlow<Map<String, PhotoInfo>> = _photoInfo.asStateFlow()
+    private val photoInfoAsked = mutableMapOf<String, Instant>()
+
+    /** Looks up who took these photos. Own ones are asked again after a minute, for a fresh view count. */
+    fun loadPhotoInfo(paths: Collection<String>) {
+        val now = Clock.System.now()
+        val wanted = paths.distinct().filter { path ->
+            val asked = photoInfoAsked[path] ?: return@filter true
+            val mine = path in _myPhotos.value || _photoInfo.value[path]?.mine == true
+            mine && now - asked > PHOTO_INFO_REFRESH
+        }
+        if (wanted.isEmpty()) return
+        wanted.forEach { photoInfoAsked[it] = now }
+        background.launch {
+            val info = community.photoInfo(wanted)
+            if (info == null) {
+                wanted.forEach { photoInfoAsked.remove(it) }
+                return@launch
+            }
+            _photoInfo.value += info.associateBy { it.path }
+            // Uploaded on another install of the same person isn't possible, but
+            // a photo the server says is ours belongs on the list to delete from.
+            val mine = info.filter { it.mine }.map { it.path }
+            if (mine.any { it !in _myPhotos.value }) saveMyPhotos(_myPhotos.value + mine)
+        }
+    }
+
+    /** This install's photographer number, once the server has told us (see [com.lkaesberg.mensaapp.data.PhotographerNames]). */
+    fun myPhotographer(): Int? =
+        _myPhotoStats.value?.photographer ?: _photoInfo.value.values.firstOrNull { it.mine }?.photographer
+
+    /** Guest photos this install already counted as seen; kept so a photo counts once per person. */
+    private val seenPhotos = LinkedHashSet(
+        settings.getStringOrNull(SEEN_PHOTOS_KEY).orEmpty().split(",").filter { it.isNotBlank() },
+    )
+    private val pendingViews = LinkedHashSet<String>()
+    private var viewsFlush: Job? = null
+
+    /**
+     * A guest photo was on screen. Counted once per install, never for one's
+     * own photos, and sent in batches a few seconds later. Offline, the views
+     * are sent again the next time a guest photo shows.
+     */
+    fun notePhotoSeen(path: String) {
+        if (path in seenPhotos || path in _myPhotos.value) return
+        // Already waiting after a failed send: this view tries again.
+        pendingViews += path
+        if (viewsFlush?.isActive == true) return
+        viewsFlush = background.launch {
+            delay(VIEWS_FLUSH_DELAY)
+            val batch = pendingViews.toList()
+            if (batch.isEmpty() || !community.recordViews(batch)) return@launch
+            pendingViews.removeAll(batch.toSet())
+            seenPhotos.addAll(batch)
+            while (seenPhotos.size > MAX_SEEN_PHOTOS) seenPhotos.remove(seenPhotos.first())
+            settings.putString(SEEN_PHOTOS_KEY, seenPhotos.joinToString(","))
+        }
+    }
+
+    private val likesInFlight = mutableSetOf<String>()
+
+    /**
+     * Likes someone else's photo, or takes the like back. Shows at once and is
+     * put back if the server says no. The dish's photo order follows on the
+     * next refresh, not while the gallery is open.
+     */
+    fun togglePhotoLike(path: String) {
+        val before = _photoInfo.value[path] ?: return
+        if (before.mine || path in _myPhotos.value || path in likesInFlight) return
+        val liked = !before.liked
+        likesInFlight += path
+        _photoInfo.value += path to before.copy(
+            liked = liked,
+            likes = (before.likes + if (liked) 1 else -1).coerceAtLeast(0),
+        )
+        background.launch {
+            val likes = community.setPhotoLike(path, liked)
+            likesInFlight -= path
+            val now = _photoInfo.value[path] ?: return@launch
+            _photoInfo.value += path to
+                if (likes == null) now.copy(liked = before.liked, likes = before.likes) else now.copy(likes = likes)
+        }
+    }
+
+    private val _leaderboard = MutableStateFlow<Map<LeaderboardKey, List<LeaderboardRow>>>(emptyMap())
+    /** The photographers' leaderboard by period (the last 7 days, or all time) and by what it ranks. */
+    val leaderboard: StateFlow<Map<LeaderboardKey, List<LeaderboardRow>>> = _leaderboard.asStateFlow()
+    private val _myPhotoStats = MutableStateFlow<PhotoStats?>(null)
+    val myPhotoStats: StateFlow<PhotoStats?> = _myPhotoStats.asStateFlow()
+
+    /** Loads one leaderboard and this install's numbers; false without an answer. */
+    suspend fun loadLeaderboard(key: LeaderboardKey): Boolean {
+        val rows = community.leaderboard(key.days, key.byLikes)
+        community.myStats()?.let { _myPhotoStats.value = it }
+        if (rows == null) return false
+        _leaderboard.value += key to rows
+        return true
+    }
+
+    private val _photoStatsOn = MutableStateFlow(settings.getBoolean(PHOTO_STATS_KEY, true))
+    /** On the leaderboard and getting the weekly report: one setting for both. */
+    val photoStatsOn: StateFlow<Boolean> = _photoStatsOn.asStateFlow()
+
+    fun setPhotoStatsOn(on: Boolean) {
+        settings.putBoolean(PHOTO_STATS_KEY, on)
+        settings.putBoolean(PHOTO_STATS_SYNCED_KEY, false)
+        _photoStatsOn.value = on
+        notificationScheduler.setWeeklyPhotoReport(on)
+        _leaderboard.value = emptyMap()
+        syncPhotoStatsSetting(background)
+    }
+
+    /** Tells the server about a changed leaderboard setting, and arms or disarms the weekly report. */
+    private fun syncPhotoStatsSetting(scope: CoroutineScope) {
+        notificationScheduler.setWeeklyPhotoReport(_photoStatsOn.value)
+        if (settings.getBoolean(PHOTO_STATS_SYNCED_KEY, true)) return
+        scope.launch {
+            if (community.setLeaderboardHidden(!_photoStatsOn.value)) {
+                settings.putBoolean(PHOTO_STATS_SYNCED_KEY, true)
+                community.myStats()?.let { _myPhotoStats.value = it }
+            }
+        }
     }
 
     /** Applies a change to one dish everywhere it's cached, so screens update without a reload. */
@@ -383,6 +630,12 @@ class MealsAppState(
             restoreFromDevice()
             val requests = mutableListOf<Job?>()
             requests += refreshHoursAndOccupancy(this, force)
+            refreshMyPhotos(this)
+            syncPhotoStatsSetting(this)
+            if (deviceSync.linked.value) launch {
+                deviceSync.pull()
+                refreshFromOtherDevices()
+            }
             // A canteen from the last run: its menu doesn't wait for the canteen list.
             if (_selectedCanteen.value != null) {
                 requests += loadMealsForSelected(this, force)
@@ -437,6 +690,12 @@ class MealsAppState(
             if (_canteenHours.value.isEmpty() && saved.value.isNotEmpty()) {
                 _canteenHours.value = saved.value.groupBy { it.canteenId }
                 fetchedAt[OfflineCache.HOURS] = saved.at
+            }
+        }
+        cache.read(OfflineCache.OCCUPANCY_PROFILE, ListSerializer(OccupancySlot.serializer()))?.let { saved ->
+            if (_occupancyProfile.value.isEmpty() && saved.value.isNotEmpty()) {
+                _occupancyProfile.value = saved.value.groupBy { it.canteenId }
+                fetchedAt[OfflineCache.OCCUPANCY_PROFILE] = saved.at
             }
         }
         val canteen = _selectedCanteen.value
@@ -778,3 +1037,6 @@ class MealsAppState(
 
 private fun Settings.getStringOrNull(key: String): String? =
     if (hasKey(key)) getString(key, "") else null
+
+/** One leaderboard: the last [days] days (null: all time), ranked by views or by likes. */
+data class LeaderboardKey(val days: Int?, val byLikes: Boolean)

@@ -3,6 +3,15 @@
 <plist version="1.0">
     <dict>
         <!-- Kept at the top: the iOS fork (wksolution/mensa-app) adds its keys at the end. -->
+        <!-- Background refresh for the favourite reminders and the weekly photo report (IosNotifications.kt). -->
+        <key>UIBackgroundModes</key>
+        <array>
+            <string>fetch</string>
+        </array>
+        <key>BGTaskSchedulerPermittedIdentifiers</key>
+        <array>
+            <string>com.lkaesberg.mensaapp.refresh</string>
+        </array>
         <key>NSCameraUsageDescription</key>
         <string>Damit du dein Essen fotografieren und das Foto mit anderen Gästen teilen kannst.</string>
         <key>CADisableMinimumFrameDurationOnPhone</key>

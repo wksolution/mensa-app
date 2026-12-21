@@ -24,17 +24,12 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.lkaesberg.mensaapp.APP_PREFS_NAME
-import com.lkaesberg.mensaapp.Canteen
 import com.lkaesberg.mensaapp.FavoritesManager
 import com.lkaesberg.mensaapp.MealsRepository
 import com.lkaesberg.mensaapp.SupabaseProvider
-import com.lkaesberg.mensaapp.containsFavorite
-import com.lkaesberg.mensaapp.data.CanteenStaticData
 import com.lkaesberg.mensaapp.data.Locale
-import com.lkaesberg.mensaapp.data.MealEnrichment
 import com.lkaesberg.mensaapp.i18n.Strings
 import com.lkaesberg.mensaapp.i18n.stringsFor
-import com.lkaesberg.mensaapp.normalizeFavoriteKey
 import com.russhwolf.settings.Settings
 import com.russhwolf.settings.SharedPreferencesSettings
 import io.github.jan.supabase.postgrest.postgrest
@@ -47,7 +42,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
-import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -72,10 +66,9 @@ import java.util.concurrent.TimeUnit
  */
 actual class NotificationScheduler actual constructor() {
 
-    actual fun setEnabled(enabled: Boolean, leadDays: Int, hourOfDay: Int) {
+    actual fun setEnabled(enabled: Boolean, hourOfDay: Int) {
         val ctx = AndroidNotificationContext.contextOrNull() ?: return
         ensureChannel(ctx)
-        // leadDays is read back from settings by the worker at run time.
         FavoriteAlarms.cancelLegacyPeriodicWork(ctx)
         if (enabled) FavoriteAlarms.arm(ctx, hourOfDay.coerceIn(0, 23))
         else FavoriteAlarms.disarm(ctx)
@@ -87,6 +80,11 @@ actual class NotificationScheduler actual constructor() {
         FavoriteAlarms.enqueueCheck(ctx)
     }
 
+    actual fun setWeeklyPhotoReport(enabled: Boolean) {
+        val ctx = AndroidNotificationContext.contextOrNull() ?: return
+        if (enabled) WeeklyPhotoReport.arm(ctx) else WeeklyPhotoReport.disarm(ctx)
+    }
+
     actual fun cancelAll() {
         val ctx = AndroidNotificationContext.contextOrNull() ?: return
         FavoriteAlarms.disarm(ctx)
@@ -96,13 +94,12 @@ actual class NotificationScheduler actual constructor() {
         val ctx = AndroidNotificationContext.contextOrNull() ?: return false
         ensureChannel(ctx)
         if (!canPost(ctx)) return false
-        val notif = NotificationCompat.Builder(ctx, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.star_on)
-            .setContentTitle("★ Test-Benachrichtigung")
-            .setContentText("So sieht eine Favoriten-Erinnerung aus")
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setContentIntent(openAppIntent(ctx, TEST_NOTIFICATION_ID))
-            .setAutoCancel(true)
+        val strings = stringsFor(Locale.fromTag(FavoriteAlarms.prefs(ctx).getStringOrNull("locale")))
+        val sample = sampleFavoriteNotification(strings, Clock.System.todayIn(TimeZone.currentSystemDefault()))
+        val notif = favoriteBuilder(ctx, TEST_NOTIFICATION_ID)
+            .setContentTitle(sample.title)
+            .setContentText(sample.text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(sample.body))
             .build()
         NotificationManagerCompat.from(ctx).notify(TEST_NOTIFICATION_ID, notif)
         return true
@@ -125,22 +122,37 @@ actual class NotificationScheduler actual constructor() {
         const val SYNC_CHANNEL_ID = "favorites_sync_channel"
         const val TEST_NOTIFICATION_ID = 1_999
         const val SYNC_NOTIFICATION_ID = 1_998
+        /** The app's forest green: tints the icon and app name of our notifications. */
+        const val ACCENT = 0xFF2F5D4A.toInt()
 
+        /**
+         * Created, or renamed to the app's language (Android keeps the user's
+         * importance and sound when an existing channel is created again).
+         */
         fun ensureChannel(ctx: Context) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                if (nm.getNotificationChannel(CHANNEL_ID) == null) {
-                    val channel = NotificationChannel(
-                        CHANNEL_ID,
-                        "Favoriten",
-                        NotificationManager.IMPORTANCE_HIGH,
-                    ).apply {
-                        description = "Erinnerungen, wenn ein Lieblingsgericht auf dem Plan steht"
-                    }
-                    nm.createNotificationChannel(channel)
+                val strings = stringsFor(Locale.fromTag(FavoriteAlarms.prefs(ctx).getStringOrNull("locale")))
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    strings.notification.channelName,
+                    NotificationManager.IMPORTANCE_HIGH,
+                ).apply {
+                    description = strings.notification.channelDescription
                 }
+                nm.createNotificationChannel(channel)
             }
         }
+
+        /** Look shared by the reminder and its test: star icon, app green, opens the app. */
+        fun favoriteBuilder(ctx: Context, id: Int): NotificationCompat.Builder =
+            NotificationCompat.Builder(ctx, CHANNEL_ID)
+                .setSmallIcon(com.lkaesberg.mensaapp.R.drawable.ic_stat_favorite)
+                .setColor(ACCENT)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setContentIntent(openAppIntent(ctx, id))
+                .setAutoCancel(true)
 
         /** Silent channel for the brief "checking" notice expedited work needs before Android 12. */
         fun ensureSyncChannel(ctx: Context) {
@@ -291,8 +303,6 @@ class FavoriteCheckWorker(appContext: Context, params: WorkerParameters) :
         return ForegroundInfo(NotificationScheduler.SYNC_NOTIFICATION_ID, notification)
     }
 
-    private data class Reminder(val dish: String, val date: LocalDate, val canteens: MutableSet<String>)
-
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val ctx = applicationContext
         NotificationScheduler.ensureChannel(ctx)
@@ -301,12 +311,11 @@ class FavoriteCheckWorker(appContext: Context, params: WorkerParameters) :
         if (favorites.isEmpty()) return@withContext Result.success()
 
         val strings = stringsFor(Locale.fromTag(settings.getStringOrNull("locale")))
-        val leadDays = settings.getInt("notif_lead_days", 3).coerceAtLeast(0)
         val tz = TimeZone.currentSystemDefault()
         val today: LocalDate = Clock.System.todayIn(tz)
 
         val reminders = try {
-            findReminders(settings, favorites, today, leadDays)
+            findFavoriteReminders(MealsRepository(SupabaseProvider.client().postgrest), settings, favorites, today)
         } catch (t: Throwable) {
             // Offline / server unreachable: retry rather than conclude "no favourites today".
             println("FavoriteCheckWorker: fetch failed (attempt $runAttemptCount): ${t.message}")
@@ -316,92 +325,47 @@ class FavoriteCheckWorker(appContext: Context, params: WorkerParameters) :
         Result.success()
     }
 
-    private suspend fun findReminders(
-        settings: Settings,
-        favorites: Set<String>,
-        today: LocalDate,
-        leadDays: Int,
-    ): List<Reminder> {
-        // "Nur Stamm-Mensa" restricts the search to the selected canteen.
-        val onlyHomeCanteen = settings.getBoolean("notif_only_home", false)
-        val activeSlug = settings.getStringOrNull("selected_canteen_slug")
-        val disabledCanteenIds = settings.getStringOrNull("disabled_canteens")
-            ?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet().orEmpty()
-
-        val repo = MealsRepository(SupabaseProvider.client().postgrest)
-        // Same canteen set the app shows (no cafés), minus the ones the user hid.
-        val canteens = repo.fetchCanteens()
-            .filter { it.id !in disabledCanteenIds }
-            .filter { c -> CanteenStaticData.matchFor(c.name)?.let { !onlyHomeCanteen || it.slug == activeSlug } ?: false }
-
-        val window = (0..leadDays).map { today.plus(it, DateTimeUnit.DAY) }.toSet()
-        val byDishAndDay = linkedMapOf<String, Reminder>()
-        for (canteen: Canteen in canteens) {
-            val mealsByDate = repo.fetchMealsForCanteen(canteen.id)
-            for ((date, meals) in mealsByDate) {
-                if (date !in window) continue
-                for (md in meals) {
-                    // Rows kept only as a closed-day memento aren't being served.
-                    if (md.deactivatedAt != null) continue
-                    // Same key the star in the app stores (allergen codes stripped).
-                    val dish = MealEnrichment.enrich(md).cleanTitle.ifBlank { md.meals?.title.orEmpty() }
-                    if (dish.isBlank()) continue
-                    if (!favorites.containsFavorite(dish) && !favorites.containsFavorite(md.meals?.title.orEmpty())) continue
-                    byDishAndDay.getOrPut("$date|${normalizeFavoriteKey(dish)}") { Reminder(dish, date, linkedSetOf()) }
-                        .canteens += canteen.name
-                }
-            }
-        }
-        return byDishAndDay.values.sortedBy { it.date }
-    }
-
     /**
-     * One notification per dish and day, posted once when it first shows up
-     * in the look-ahead and once more on the day itself (same id, so the
-     * day-of reminder replaces the earlier one). Already-sent reminders are
-     * remembered, so a retry or "Push jetzt prüfen" doesn't repeat them.
+     * One notification for today's favourites, at the chosen hour: the dish
+     * with canteen and price, or a list when there are several. Sent dishes
+     * are remembered, so a retry or "Push jetzt prüfen" doesn't repeat it;
+     * a favourite that turns up later in the day posts the list again.
      */
-    private fun post(ctx: Context, settings: Settings, strings: Strings, today: LocalDate, reminders: List<Reminder>) {
+    private fun post(ctx: Context, settings: Settings, strings: Strings, today: LocalDate, reminders: List<FavoriteReminder>) {
         if (!NotificationScheduler.canPost(ctx)) return // not remembered: posts once permission is back
         val sent = settings.getStringOrNull(SENT_KEY).orEmpty().split("\n")
             .filter { entry -> runCatching { LocalDate.parse(entry.substringBefore('|')) >= today }.getOrDefault(false) }
             .toMutableSet()
-        for (r in reminders) {
-            val stage = if (r.date == today) "today" else "ahead"
-            val key = "${r.date}|${normalizeFavoriteKey(r.dish)}|$stage"
-            if (key in sent) continue
-            val id = "${r.date}|${normalizeFavoriteKey(r.dish)}".hashCode()
-            val notification = NotificationCompat.Builder(ctx, NotificationScheduler.CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.star_on)
-                .setContentTitle(strings.notificationFavoriteTitle(r.dish, dayLabel(strings, today, r.date)))
-                .setContentText(r.canteens.joinToString(", "))
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
-                .setContentIntent(NotificationScheduler.openAppIntent(ctx, id))
-                .setAutoCancel(true)
-                .build()
-            try {
-                NotificationManagerCompat.from(ctx).notify(id, notification)
-                sent += key
-            } catch (e: SecurityException) {
-                return // permission revoked mid-run
-            }
+        val todays = reminders.filter { it.date == today }
+        if (todays.isEmpty() || todays.all { reminderKey(it) in sent }) return
+        val content = favoriteNotification(strings, todays)
+        val id = "favorites|$today".hashCode()
+        val style = if (todays.size == 1) {
+            NotificationCompat.BigTextStyle().bigText(content.body)
+        } else {
+            NotificationCompat.InboxStyle().also { inbox -> content.lines.forEach(inbox::addLine) }
+        }
+        val notification = NotificationScheduler.favoriteBuilder(ctx, id)
+            .setContentTitle(content.title)
+            .setContentText(content.text)
+            .setStyle(style)
+            .setNumber(todays.size)
+            .build()
+        try {
+            NotificationManagerCompat.from(ctx).notify(id, notification)
+            sent += todays.map(::reminderKey)
+        } catch (e: SecurityException) {
+            return // permission revoked mid-run
         }
         settings.putString(SENT_KEY, sent.joinToString("\n"))
     }
 
-    private fun dayLabel(s: Strings, today: LocalDate, target: LocalDate): String =
-        when ((target.toEpochDays() - today.toEpochDays()).toInt()) {
-            0 -> s.today.lowercase()
-            1 -> s.tomorrow.lowercase()
-            else -> s.weekdaysShort[(target.dayOfWeek.isoDayNumber - 1).coerceIn(0, 6)]
-        }
-
     private companion object {
         /** About 1 + 2 + … + 64 min of backoff — gives up within ~2 h, the next alarm tries again. */
         const val MAX_ATTEMPTS = 7
-        const val SENT_KEY = "notif_sent_reminders"
+        const val SENT_KEY = SENT_REMINDERS_KEY
     }
 }
 
-private fun Settings.getStringOrNull(key: String): String? =
+internal fun Settings.getStringOrNull(key: String): String? =
     if (hasKey(key)) getString(key, "") else null

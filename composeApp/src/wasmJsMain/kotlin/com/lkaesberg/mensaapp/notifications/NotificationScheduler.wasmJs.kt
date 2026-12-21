@@ -6,10 +6,11 @@ package com.lkaesberg.mensaapp.notifications
  * still renders so users can review the design.
  */
 actual class NotificationScheduler actual constructor() {
-    actual fun setEnabled(enabled: Boolean, leadDays: Int, hourOfDay: Int) {
-        println("[wasm] NotificationScheduler.setEnabled($enabled, lead=$leadDays, hour=$hourOfDay) — no-op")
+    actual fun setEnabled(enabled: Boolean, hourOfDay: Int) {
+        println("[wasm] NotificationScheduler.setEnabled($enabled, hour=$hourOfDay) — no-op")
     }
     actual fun runCheckNow() { /* no-op */ }
+    actual fun setWeeklyPhotoReport(enabled: Boolean) { /* no-op */ }
     actual fun cancelAll() { /* no-op */ }
     actual fun sendTestNotification(): Boolean {
         println("[wasm] NotificationScheduler.sendTestNotification() — no-op")

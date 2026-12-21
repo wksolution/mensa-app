@@ -1,5 +1,6 @@
 package com.lkaesberg.mensaapp.ui.components
 
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -38,7 +40,21 @@ import kotlinx.coroutines.launch
 
 /** "Melden" next to a guest photo's label; opens [ReportPhotoDialog]. */
 @Composable
-fun ReportPhotoLink(onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun ReportPhotoLink(onClick: () -> Unit, modifier: Modifier = Modifier) =
+    PhotoActionLink(Icons.Outlined.Flag, LocalStrings.current.photoReport, onClick, modifier)
+
+/** "Löschen" next to the label of a photo this install uploaded; opens [DeletePhotoDialog]. */
+@Composable
+fun DeletePhotoLink(onClick: () -> Unit, modifier: Modifier = Modifier) =
+    PhotoActionLink(Icons.Outlined.Delete, LocalStrings.current.photoDelete, onClick, modifier)
+
+@Composable
+private fun PhotoActionLink(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+) {
     val palette = MensaTheme.palette
     Row(
         modifier = modifier
@@ -48,8 +64,8 @@ fun ReportPhotoLink(onClick: () -> Unit, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(Icons.Outlined.Flag, contentDescription = null, tint = palette.sub, modifier = Modifier.size(13.dp))
-        Text(text = LocalStrings.current.photoReport, color = palette.sub, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Icon(icon, contentDescription = null, tint = palette.sub, modifier = Modifier.size(13.dp))
+        Text(text = label, color = palette.sub, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -68,82 +84,143 @@ fun ReportPhotoDialog(onReport: suspend (reason: String) -> Boolean, onDismiss: 
     var done by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
-    AlertDialog(
-        onDismissRequest = { if (!sending) onDismiss() },
-        containerColor = palette.paper,
-        shape = RoundedCornerShape(20.dp),
-        title = {
-            Text(s.photoReportTitle, color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-        },
-        text = {
-            if (done) {
-                Text(s.photoReportThanks, color = palette.ink, fontSize = 14.sp, lineHeight = 20.sp)
-            } else {
-                Column {
-                    s.photoReportReasons.forEach { (code, label) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .selectable(
+    // Dialogs and sheets are their own layer: the web app's page-wide SelectionContainer
+    // (wasmJsMain/main.kt) must not reach in, a press on their text crashes it there.
+    DisableSelection {
+        AlertDialog(
+            onDismissRequest = { if (!sending) onDismiss() },
+            containerColor = palette.paper,
+            shape = RoundedCornerShape(20.dp),
+            title = {
+                Text(s.photoReportTitle, color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+            },
+            text = {
+                if (done) {
+                    Text(s.photoReportThanks, color = palette.ink, fontSize = 14.sp, lineHeight = 20.sp)
+                } else {
+                    Column {
+                        s.photoReportReasons.forEach { (code, label) ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .selectable(
+                                        selected = reason == code,
+                                        enabled = !sending,
+                                        role = Role.RadioButton,
+                                        onClick = { reason = code },
+                                    )
+                                    .padding(vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                RadioButton(
                                     selected = reason == code,
-                                    enabled = !sending,
-                                    role = Role.RadioButton,
-                                    onClick = { reason = code },
+                                    onClick = null,
+                                    colors = RadioButtonDefaults.colors(selectedColor = palette.forest, unselectedColor = palette.sub),
+                                    modifier = Modifier.padding(10.dp),
                                 )
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(
-                                selected = reason == code,
-                                onClick = null,
-                                colors = RadioButtonDefaults.colors(selectedColor = palette.forest, unselectedColor = palette.sub),
-                                modifier = Modifier.padding(10.dp),
-                            )
-                            Text(label, color = palette.ink, fontSize = 14.sp, lineHeight = 18.sp)
+                                Text(label, color = palette.ink, fontSize = 14.sp, lineHeight = 18.sp)
+                            }
+                        }
+                        if (failed) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(s.photoReportFailed, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
-                    if (failed) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(s.photoReportFailed, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                }
+            },
+            confirmButton = {
+                if (done) {
+                    TextButton(onClick = onDismiss) {
+                        Text(s.done, color = palette.forest, fontWeight = FontWeight.Bold)
+                    }
+                } else {
+                    val picked = reason
+                    TextButton(
+                        enabled = picked != null && !sending,
+                        onClick = {
+                            if (picked == null) return@TextButton
+                            sending = true
+                            failed = false
+                            scope.launch {
+                                val ok = onReport(picked)
+                                sending = false
+                                if (ok) done = true else failed = true
+                            }
+                        },
+                    ) {
+                        Text(
+                            s.photoReport,
+                            color = if (picked != null && !sending) palette.forest else palette.sub,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
                 }
-            }
-        },
-        confirmButton = {
-            if (done) {
-                TextButton(onClick = onDismiss) {
-                    Text(s.done, color = palette.forest, fontWeight = FontWeight.Bold)
+            },
+            dismissButton = {
+                if (!done) {
+                    TextButton(enabled = !sending, onClick = onDismiss) {
+                        Text(s.cancel, color = palette.sub, fontWeight = FontWeight.SemiBold)
+                    }
                 }
-            } else {
-                val picked = reason
+            },
+        )
+    }
+}
+
+/**
+ * Asks before deleting a photo this install uploaded. [onDelete] says whether
+ * the server confirmed it; on success the dialog closes (the photo is already
+ * gone from the gallery).
+ */
+@Composable
+fun DeletePhotoDialog(onDelete: suspend () -> Boolean, onDismiss: () -> Unit) {
+    val palette = MensaTheme.palette
+    val s = LocalStrings.current
+    var sending by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    // Dialogs and sheets are their own layer: the web app's page-wide SelectionContainer
+    // (wasmJsMain/main.kt) must not reach in, a press on their text crashes it there.
+    DisableSelection {
+        AlertDialog(
+            onDismissRequest = { if (!sending) onDismiss() },
+            containerColor = palette.paper,
+            shape = RoundedCornerShape(20.dp),
+            title = {
+                Text(s.photoDeleteTitle, color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+            },
+            text = {
+                Column {
+                    Text(s.photoDeleteText, color = palette.ink, fontSize = 14.sp, lineHeight = 20.sp)
+                    if (failed) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(s.photoDeleteFailed, color = palette.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            },
+            confirmButton = {
                 TextButton(
-                    enabled = picked != null && !sending,
+                    enabled = !sending,
                     onClick = {
-                        if (picked == null) return@TextButton
                         sending = true
                         failed = false
                         scope.launch {
-                            val ok = onReport(picked)
+                            val ok = onDelete()
                             sending = false
-                            if (ok) done = true else failed = true
+                            if (ok) onDismiss() else failed = true
                         }
                     },
                 ) {
-                    Text(
-                        s.photoReport,
-                        color = if (picked != null && !sending) palette.forest else palette.sub,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Text(s.photoDelete, color = if (sending) palette.sub else palette.closed, fontWeight = FontWeight.Bold)
                 }
-            }
-        },
-        dismissButton = {
-            if (!done) {
+            },
+            dismissButton = {
                 TextButton(enabled = !sending, onClick = onDismiss) {
                     Text(s.cancel, color = palette.sub, fontWeight = FontWeight.SemiBold)
                 }
-            }
-        },
-    )
+            },
+        )
+    }
 }

@@ -5,6 +5,7 @@ import com.lkaesberg.mensaapp.SupabaseConfig
 import com.russhwolf.settings.Settings
 import io.github.jan.supabase.postgrest.Postgrest
 import io.ktor.client.HttpClient
+import io.ktor.client.request.delete
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
@@ -17,7 +18,9 @@ import io.ktor.http.content.ByteArrayContent
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.put
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -61,6 +64,118 @@ class CommunityRepository(
     } catch (e: Throwable) {
         println("Error reporting photo $path: ${e.message}")
         null
+    }
+
+    /** Paths of the guest photos this install uploaded that are still up, newest first; null without an answer. */
+    suspend fun myPhotoPaths(): List<String>? = try {
+        postgrest.rpc("my_photo_paths", buildJsonObject { put("p_device_id", deviceId) }).decodeAs<List<String>>()
+    } catch (e: Throwable) {
+        println("Error fetching own photos: ${e.message}")
+        null
+    }
+
+    /** Deletes a photo this install uploaded, for everyone (meal-photo-upload, DELETE). True when it's gone. */
+    suspend fun deleteOwnPhoto(path: String): Boolean = try {
+        val response = http.delete("${SupabaseConfig.SUPABASE_URL}/functions/v1/meal-photo-upload") {
+            parameter("path", path)
+            parameter("device_id", deviceId)
+            header(HttpHeaders.Authorization, "Bearer ${SupabaseConfig.SUPABASE_ANON_KEY}")
+            header("apikey", SupabaseConfig.SUPABASE_ANON_KEY)
+        }
+        val ok = response.status == HttpStatusCode.OK
+        if (!ok) println("Deleting photo $path failed: HTTP ${response.status.value}")
+        ok
+    } catch (e: Throwable) {
+        println("Deleting photo $path failed: ${e.message}")
+        false
+    }
+
+    /** Who took these photos, and for this install's own how often they were seen (photo_info). Null on failure. */
+    suspend fun photoInfo(paths: Collection<String>): List<PhotoInfo>? = try {
+        paths.distinct().chunked(100).flatMap { chunk ->
+            postgrest.rpc(
+                "photo_info",
+                buildJsonObject {
+                    putJsonArray("p_paths") { chunk.forEach { add(JsonPrimitive(it)) } }
+                    put("p_device_id", deviceId)
+                },
+            ).decodeList<PhotoInfo>()
+        }
+    } catch (e: Throwable) {
+        println("Error fetching photo info: ${e.message}")
+        null
+    }
+
+    /** Counts one view of each of these photos (record_photo_views); false when it didn't go through. */
+    suspend fun recordViews(paths: Collection<String>): Boolean = try {
+        paths.distinct().chunked(100).forEach { chunk ->
+            postgrest.rpc(
+                "record_photo_views",
+                buildJsonObject {
+                    putJsonArray("p_paths") { chunk.forEach { add(JsonPrimitive(it)) } }
+                    put("p_device_id", deviceId)
+                },
+            )
+        }
+        true
+    } catch (e: Throwable) {
+        println("Error recording photo views: ${e.message}")
+        false
+    }
+
+    /** The photographers' leaderboard, all time or for the last [days] days, by views or [byLikes]. Null on failure. */
+    suspend fun leaderboard(days: Int?, byLikes: Boolean = false): List<LeaderboardRow>? = try {
+        postgrest.rpc(
+            "photo_leaderboard",
+            buildJsonObject {
+                put("p_device_id", deviceId)
+                put("p_days", days)
+                // Only when needed: the default ranks by views, also on a server without p_by.
+                if (byLikes) put("p_by", "likes")
+            },
+        ).decodeList<LeaderboardRow>()
+    } catch (e: Throwable) {
+        println("Error fetching leaderboard: ${e.message}")
+        null
+    }
+
+    /** Likes someone else's photo, or takes the like back. The photo's likes, or null when it didn't go through. */
+    suspend fun setPhotoLike(path: String, liked: Boolean): Int? = try {
+        postgrest.rpc(
+            "set_photo_like",
+            buildJsonObject {
+                put("p_path", path)
+                put("p_device_id", deviceId)
+                put("p_liked", liked)
+            },
+        ).decodeAs<Int>()
+    } catch (e: Throwable) {
+        println("Error liking photo: ${e.message}")
+        null
+    }
+
+    /** This install's photo numbers (my_photo_stats). Null on failure. */
+    suspend fun myStats(): PhotoStats? = try {
+        postgrest.rpc("my_photo_stats", buildJsonObject { put("p_device_id", deviceId) })
+            .decodeList<PhotoStats>().firstOrNull()
+    } catch (e: Throwable) {
+        println("Error fetching photo stats: ${e.message}")
+        null
+    }
+
+    /** Takes this install off the leaderboard or puts it back; false when it didn't go through. */
+    suspend fun setLeaderboardHidden(hidden: Boolean): Boolean = try {
+        postgrest.rpc(
+            "set_leaderboard_hidden",
+            buildJsonObject {
+                put("p_device_id", deviceId)
+                put("p_hidden", hidden)
+            },
+        )
+        true
+    } catch (e: Throwable) {
+        println("Error changing leaderboard setting: ${e.message}")
+        false
     }
 
     /** Guest photos of these sides and desserts (by [com.lkaesberg.mensaapp.data.MenuStructure.sideKey]), newest first. */
@@ -124,6 +239,50 @@ data class RatingAggregate(
     @SerialName("community_rating_count") val count: Int = 0,
 )
 
+/** A guest photo's photographer (as the number [com.lkaesberg.mensaapp.data.PhotographerNames] names), and for one's own its views. */
+@Serializable
+data class PhotoInfo(
+    val path: String,
+    val photographer: Int,
+    val mine: Boolean = false,
+    val views: Int? = null,
+    /** All approved photos of this photographer (their level); null when they're hidden. */
+    @SerialName("total_photos") val totalPhotos: Int? = null,
+    /** Their photos were seen most in the last 7 days. */
+    val crown: Boolean = false,
+    /** How many people liked it; everyone sees this. */
+    val likes: Int = 0,
+    /** This install liked it. */
+    val liked: Boolean = false,
+)
+
+@Serializable
+data class LeaderboardRow(
+    val rank: Int,
+    val photographer: Int,
+    val photos: Int,
+    val views: Int,
+    val mine: Boolean = false,
+    /** All approved photos (their level); [photos] is this week's in the week view. */
+    @SerialName("total_photos") val totalPhotos: Int? = null,
+    val crown: Boolean = false,
+    /** Likes their photos got, in the same period as [views]. */
+    val likes: Int = 0,
+)
+
+@Serializable
+data class PhotoStats(
+    val photographer: Int,
+    val photos: Int = 0,
+    val views: Int = 0,
+    @SerialName("photos_week") val photosWeek: Int = 0,
+    @SerialName("views_week") val viewsWeek: Int = 0,
+    val hidden: Boolean = false,
+    val crown: Boolean = false,
+    val likes: Int = 0,
+    @SerialName("likes_week") val likesWeek: Int = 0,
+)
+
 @Serializable
 private data class UploadResponse(
     val status: String,
@@ -147,6 +306,11 @@ fun deviceIdFrom(settings: Settings): String {
     val id = Uuid.random().toString()
     settings.putString(DEVICE_ID_KEY, id)
     return id
+}
+
+/** After connecting to another device: this install uses that one's id from now on. */
+fun adoptDeviceId(settings: Settings, id: String) {
+    settings.putString(DEVICE_ID_KEY, id.lowercase())
 }
 
 private const val DEVICE_ID_KEY = "device_id"

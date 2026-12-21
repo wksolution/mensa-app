@@ -17,6 +17,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +65,20 @@ fun sideGallery(name: String, guestPaths: List<String>, aiAllowed: Boolean = AiI
 }
 
 /**
+ * Called with a guest photo's path when it shows on screen, to count the view
+ * (MealsAppState.notePhotoSeen). App provides it; previews leave it a no-op.
+ */
+val LocalPhotoSeen = staticCompositionLocalOf<(String) -> Unit> { {} }
+
+/** Counts [path] as seen while this is on screen. Nothing for null (a generated picture). */
+@Composable
+fun TrackPhotoSeen(path: String?) {
+    if (path == null) return
+    val seen = LocalPhotoSeen.current
+    LaunchedEffect(path) { seen(path) }
+}
+
+/**
  * The pictures of a dish, swipeable when there is more than one. Pair with
  * [PageDots] for where you are; the caller owns [pagerState] so it can label
  * the current picture.
@@ -74,6 +90,7 @@ fun PhotoGallery(
     modifier: Modifier = Modifier,
 ) {
     val palette = MensaTheme.palette
+    TrackPhotoSeen(images.getOrNull(pagerState.currentPage)?.path ?: images.singleOrNull()?.path)
     Box(modifier.background(palette.moss)) {
         if (images.size == 1) {
             GalleryPicture(images.first(), Modifier.fillMaxSize())

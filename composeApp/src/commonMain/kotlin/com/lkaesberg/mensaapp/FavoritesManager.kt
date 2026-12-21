@@ -6,6 +6,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 class FavoritesManager(private val settings: Settings) {
+    /** Called after the user starred or unstarred something here (not for [replaceAll]); for the sync of connected devices. */
+    var onLocalChange: (() -> Unit)? = null
+
     private val _favorites = MutableStateFlow<Set<String>>(load(FAVORITES_KEY))
     val favorites: StateFlow<Set<String>> = _favorites.asStateFlow()
 
@@ -42,6 +45,7 @@ class FavoritesManager(private val settings: Settings) {
         if (!removed) current.add(title.trim())
         _favorites.value = current
         saveFavorites(current)
+        onLocalChange?.invoke()
     }
 
     fun isFavorite(title: String): Boolean = _favorites.value.containsFavorite(title)
@@ -55,6 +59,17 @@ class FavoritesManager(private val settings: Settings) {
         if (!removed) current.add(clean)
         _sideFavorites.value = current
         settings.putString(SIDE_FAVORITES_KEY, current.joinToString(","))
+        onLocalChange?.invoke()
+    }
+
+    /** Both lists as another connected device left them. */
+    fun replaceAll(meals: Set<String>, sides: Set<String>) {
+        val cleanMeals = meals.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val cleanSides = sides.map { it.replace(",", " ").trim() }.filter { it.isNotEmpty() }.toSet()
+        _favorites.value = cleanMeals
+        saveFavorites(cleanMeals)
+        _sideFavorites.value = cleanSides
+        settings.putString(SIDE_FAVORITES_KEY, cleanSides.joinToString(","))
     }
 
     companion object {

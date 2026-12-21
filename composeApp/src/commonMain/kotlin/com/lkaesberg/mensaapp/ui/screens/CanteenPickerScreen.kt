@@ -41,7 +41,9 @@ import com.lkaesberg.mensaapp.i18n.LocalStrings
 import com.lkaesberg.mensaapp.ui.MensaTheme
 import com.lkaesberg.mensaapp.ui.components.MTopBar
 import com.lkaesberg.mensaapp.ui.components.OccupancyChip
-import com.lkaesberg.mensaapp.ui.components.OccupancyStats
+import com.lkaesberg.mensaapp.ui.components.OccupancyProfile
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.coroutines.delay
 import kotlin.time.Clock
 import kotlinx.datetime.TimeZone
@@ -63,6 +65,7 @@ fun CanteenPickerScreen(
 
     val visibleCanteens = canteens.filter { it.id !in disabledCanteenIds }
     val occupancyMap by state.occupancy.collectAsState()
+    val occupancyProfile by state.occupancyProfile.collectAsState()
 
     // Auto-refresh hours + occupancy while the picker is on-screen. The
     // initial fetch happens immediately (covers stale data when re-entering
@@ -163,26 +166,32 @@ fun CanteenPickerScreen(
                                 Text(info.address.substringAfter(", ").take(30), color = palette.sub, fontSize = 11.sp)
                             }
                         }
-                        if (isOpen) {
+                        // The active canteen says this above its chart instead.
+                        if (isOpen && !(isActive && occupancyProfile[canteen.id].orEmpty().isNotEmpty())) {
                             Row(
                                 modifier = Modifier.padding(top = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 OccupancyChip(
-                                    occupancy = occupancyMap[canteen.id],
+                                    live = state.liveOccupancy(canteen.id, occupancyMap, occupancyProfile),
                                     isOpen = true,
                                 )
                             }
                         }
-                        // For the *active* canteen, expose the raw counter
-                        // breakdown from /api/frequenz so users can see how
-                        // today's footfall compares to typical. Other canteens
-                        // get just the chip above; the full table here would
-                        // be too noisy in a list of 4+.
-                        val occHere = occupancyMap[canteen.id]
-                        if (isActive && isOpen && occHere != null) {
-                            Spacer(Modifier.height(8.dp))
-                            OccupancyStats(occupancy = occHere)
+                        // For the *active* canteen, its usual day (also when
+                        // closed: it's for planning when to go). Other canteens
+                        // get just the line above; a chart each would be too
+                        // much in a list of 4+.
+                        val profileHere = occupancyProfile[canteen.id].orEmpty()
+                        if (isActive && profileHere.isNotEmpty()) {
+                            val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+                            Spacer(Modifier.height(12.dp))
+                            OccupancyProfile(
+                                slots = profileHere,
+                                live = if (isOpen) state.liveOccupancy(canteen.id, occupancyMap, occupancyProfile) else null,
+                                todayDayOfWeek = now.dayOfWeek.isoDayNumber,
+                                nowMinute = now.hour * 60 + now.minute,
+                            )
                         }
                         // Active canteen → full week schedule (DB-driven with
                         // a static fallback). Other canteens → just today's

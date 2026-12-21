@@ -57,6 +57,9 @@ import com.lkaesberg.mensaapp.MealsAppState
 import com.lkaesberg.mensaapp.containsFavorite
 import com.lkaesberg.mensaapp.containsSide
 import com.lkaesberg.mensaapp.photo.photoCaptureSupported
+import com.lkaesberg.mensaapp.ui.components.PhotoCredit
+import com.lkaesberg.mensaapp.ui.components.ReplaceGeneratedPhoto
+import com.lkaesberg.mensaapp.ui.components.aiImageUrl
 import com.lkaesberg.mensaapp.shownRating
 import com.lkaesberg.mensaapp.data.Locale
 import com.lkaesberg.mensaapp.data.MealEnrichment
@@ -74,6 +77,8 @@ import com.lkaesberg.mensaapp.ui.components.AllergenChips
 import com.lkaesberg.mensaapp.ui.components.DietPip
 import com.lkaesberg.mensaapp.ui.components.PageDots
 import com.lkaesberg.mensaapp.ui.components.SidePhoto
+import com.lkaesberg.mensaapp.ui.components.DeletePhotoDialog
+import com.lkaesberg.mensaapp.ui.components.DeletePhotoLink
 import com.lkaesberg.mensaapp.ui.components.ReportPhotoDialog
 import com.lkaesberg.mensaapp.ui.components.ReportPhotoLink
 import com.lkaesberg.mensaapp.ui.components.PhotoGallery
@@ -93,6 +98,7 @@ fun MealDetailScreen(
     dateId: String,
     onBack: () -> Unit,
     onAddPhoto: () -> Unit = {},
+    onOpenLeaderboard: () -> Unit = {},
     /** Opens a side's own page: the day it is served and its [MenuStructure.sideKey]. */
     onOpenSide: (date: String, sideKey: String) -> Unit = { _, _ -> },
 ) {
@@ -157,6 +163,13 @@ fun MealDetailScreen(
     var reportPath by remember { mutableStateOf<String?>(null) }
     reportPath?.let { path ->
         ReportPhotoDialog(onReport = { state.reportPhoto(path, it) }, onDismiss = { reportPath = null })
+    }
+    val myPhotos by state.myPhotos.collectAsState()
+    val photoInfo by state.photoInfo.collectAsState()
+    LaunchedEffect(gallery) { state.loadPhotoInfo(gallery.mapNotNull { it.path }) }
+    var deletePath by remember { mutableStateOf<String?>(null) }
+    deletePath?.let { path ->
+        DeletePhotoDialog(onDelete = { state.deleteOwnPhoto(path) }, onDismiss = { deletePath = null })
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -354,29 +367,24 @@ fun MealDetailScreen(
                         }
                     }
                 }
-                // Which kind of picture is showing, once guest photos and the generated one are mixed.
+                // Which picture is showing: a guest photo and who took it, or the generated one.
                 val shownImage = gallery.getOrNull(pagerState.currentPage)
-                if (shownImage != null && gallery.any { it.byGuests }) {
+                if (shownImage != null && !shownImage.isPlaceholder && (shownImage.byGuests || aiImageUrl(target.meals) != null)) {
                     Spacer(Modifier.height(8.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (shownImage.byGuests) Icons.Filled.PhotoCamera else Icons.Filled.AutoAwesome,
-                            contentDescription = null,
-                            tint = palette.sub,
-                            modifier = Modifier.size(13.dp),
-                        )
-                        Text(
-                            text = if (shownImage.byGuests) LocalStrings.current.photoFromGuests
-                            else LocalStrings.current.photoAiGenerated,
-                            color = palette.sub,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                        shownImage.path?.let { path -> ReportPhotoLink(onClick = { reportPath = path }) }
-                    }
+                    PhotoCredit(
+                        shown = shownImage,
+                        info = shownImage.path?.let { photoInfo[it] },
+                        mine = shownImage.path != null && shownImage.path in myPhotos,
+                        onDelete = { deletePath = shownImage.path },
+                        onReport = { reportPath = shownImage.path },
+                        onOpenLeaderboard = onOpenLeaderboard,
+                        onToggleLike = { shownImage.path?.let(state::togglePhotoLike) },
+                    )
+                }
+                // Only a made-up picture so far: ask those eating it for a real one.
+                if (canAddPhoto && gallery.none { it.byGuests } && aiImageUrl(target.meals) != null) {
+                    Spacer(Modifier.height(12.dp))
+                    ReplaceGeneratedPhoto(onTakePhoto = onAddPhoto)
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

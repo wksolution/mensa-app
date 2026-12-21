@@ -1,5 +1,6 @@
 package com.lkaesberg.mensaapp.ui.components
 
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,63 +47,67 @@ fun WhatsNewSheet(highlights: List<Highlight>, onDismiss: () -> Unit) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = palette.paper,
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 22.dp, end = 22.dp, bottom = 20.dp),
+    // Dialogs and sheets are their own layer: the web app's page-wide SelectionContainer
+    // (wasmJsMain/main.kt) must not reach in, a press on their text crashes it there.
+    DisableSelection {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = sheetState,
+            containerColor = palette.paper,
         ) {
-            Text(
-                text = s.whatsNewTitle,
-                color = palette.ink,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.4).sp,
-            )
-            Spacer(Modifier.height(18.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                highlights.forEach { h ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.Top,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(palette.moss),
-                            contentAlignment = Alignment.Center,
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 22.dp, end = 22.dp, bottom = 20.dp),
+            ) {
+                Text(
+                    text = s.whatsNewTitle,
+                    color = palette.ink,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.4).sp,
+                )
+                Spacer(Modifier.height(18.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    highlights.forEach { h ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top,
                         ) {
-                            Icon(h.icon, null, tint = palette.forestDark, modifier = Modifier.size(19.dp))
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(h.title(locale), color = palette.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(2.dp))
-                            Text(h.text(locale), color = palette.sub, fontSize = 13.sp, lineHeight = 18.sp)
+                            Box(
+                                modifier = Modifier
+                                    .size(38.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(palette.moss),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(h.icon, null, tint = palette.forestDark, modifier = Modifier.size(19.dp))
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(h.title(locale), color = palette.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(2.dp))
+                                Text(h.text(locale), color = palette.sub, fontSize = 13.sp, lineHeight = 18.sp)
+                            }
                         }
                     }
                 }
-            }
-            Spacer(Modifier.height(24.dp))
-            Button(
-                onClick = {
-                    scope.launch {
-                        runCatching { sheetState.hide() }
-                        onDismiss()
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(100.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = palette.forest, contentColor = palette.onAccent),
-                contentPadding = PaddingValues(vertical = 14.dp),
-            ) {
-                Text(s.whatsNewGotIt, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Spacer(Modifier.height(24.dp))
+                Button(
+                    onClick = {
+                        scope.launch {
+                            runCatching { sheetState.hide() }
+                            onDismiss()
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(100.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = palette.forest, contentColor = palette.onAccent),
+                    contentPadding = PaddingValues(vertical = 14.dp),
+                ) {
+                    Text(s.whatsNewGotIt, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                }
             }
         }
     }

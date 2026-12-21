@@ -57,6 +57,7 @@ import com.lkaesberg.mensaapp.i18n.LocalAppLocale
 import com.lkaesberg.mensaapp.i18n.LocalStrings
 import com.lkaesberg.mensaapp.i18n.titleFor
 import com.lkaesberg.mensaapp.photo.PhotoCapture
+import com.lkaesberg.mensaapp.data.PhotographerNames
 import com.lkaesberg.mensaapp.ui.MensaTheme
 import com.lkaesberg.mensaapp.ui.components.Eyebrow
 import com.lkaesberg.mensaapp.ui.components.PrivacyPolicyLink
@@ -210,11 +211,16 @@ private fun PhotoUploadFlow(
             }
         }
         Spacer(Modifier.height(16.dp))
+        val photoInfo by state.photoInfo.collectAsState()
         val (message, emphasis) = when (current) {
             Step.Review -> s.photoReviewHint to false
             Step.Uploading -> s.photoChecking to false
             is Step.Finished -> when (val r = current.result) {
-                is UploadResult.Approved -> s.photoApproved to true
+                is UploadResult.Approved -> {
+                    val name = photoInfo[r.photoPath]?.photographer
+                        ?.let { PhotographerNames.name(it, LocalAppLocale.current) }
+                    (if (name != null) s.photoApproved + "\n\n" + s.community.photoApprovedAs(name) else s.photoApproved) to true
+                }
                 is UploadResult.Rejected -> s.photoRejected(r.reason) to true
                 UploadResult.RateLimited -> s.photoRateLimited to true
                 UploadResult.Failed -> s.photoFailed to true

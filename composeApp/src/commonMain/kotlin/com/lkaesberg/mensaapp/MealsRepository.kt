@@ -2,10 +2,12 @@ package com.lkaesberg.mensaapp
 
 import com.lkaesberg.mensaapp.data.CanteenStaticData
 import com.lkaesberg.mensaapp.data.MenuStructure
+import com.lkaesberg.mensaapp.data.OccupancySlot
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.query.Order
 import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
@@ -184,40 +186,18 @@ class MealsRepository(private val postgrest: Postgrest) {
     suspend fun fetchCanteenHours(): List<CanteenHours> =
         postgrest["canteen_hours"].select().decodeList<CanteenHours>()
 
-    /** Like [getOccupancyLatest] but throws when there is no answer. */
-    suspend fun fetchOccupancyLatest(): List<CanteenOccupancy> =
-        postgrest["canteen_occupancy_latest"].select().decodeList<CanteenOccupancy>()
-
     /**
-     * Latest occupancy snapshot per canteen from the `canteen_occupancy_latest`
-     * view. Empty list outside opening hours or before the first sync.
+     * Every canteen's occupancy snapshots since [since], oldest first (the
+     * sync takes one every five minutes while a canteen is open). Throws when
+     * there is no answer.
      */
-    suspend fun getOccupancyLatest(): List<CanteenOccupancy> = try {
-        fetchOccupancyLatest()
-    } catch (e: Throwable) {
-        println("Error fetching occupancy: ${e.message}")
-        emptyList()
-    }
-
-    /**
-     * Time-series of occupancy snapshots for a single canteen on a single day.
-     * Pulls every row the 30-minute cron has logged for that day, ordered
-     * chronologically. Empty list before the first sync or on closed days.
-     */
-    suspend fun getOccupancyForDay(canteenId: String, day: LocalDate): List<CanteenOccupancy> = try {
-        val tz = TimeZone.currentSystemDefault()
-        val start = day.atStartOfDayIn(tz).toString()
-        val end = day.plus(DatePeriod(days = 1)).atStartOfDayIn(tz).toString()
+    suspend fun fetchOccupancyRecent(since: Instant): List<CanteenOccupancy> =
         postgrest["canteen_occupancy"].select {
-            filter {
-                eq("canteen_id", canteenId)
-                gte("observed_at", start)
-                lt("observed_at", end)
-            }
+            filter { gte("observed_at", since.toString()) }
             order("observed_at", Order.ASCENDING)
         }.decodeList<CanteenOccupancy>()
-    } catch (e: Throwable) {
-        println("Error fetching occupancy history for canteen $canteenId: ${e.message}")
-        emptyList()
-    }
+
+    /** Every canteen's usual day by quarter hour (`canteen_occupancy_profile`). Throws when there is no answer. */
+    suspend fun fetchOccupancyProfile(): List<OccupancySlot> =
+        postgrest["canteen_occupancy_profile"].select().decodeList<OccupancySlot>()
 }

@@ -73,6 +73,7 @@ fun CanteenDetailScreen(
     val mealsByDate by state.mealsByDate.collectAsState()
     val userRole by state.userRole.collectAsState()
     val occupancyMap by state.occupancy.collectAsState()
+    val occupancyProfile by state.occupancyProfile.collectAsState()
 
     val canteen = remember(info, canteens) {
         canteens.firstOrNull {
@@ -174,7 +175,7 @@ fun CanteenDetailScreen(
         // Live "Auslastung" snapshot from /api/frequenz. Only shown while
         // the canteen is open — values are stale outside opening hours.
         canteen?.id?.let { canteenId ->
-            val occupancy = occupancyMap[canteenId]
+            val occupancy = state.liveOccupancy(canteenId, occupancyMap, occupancyProfile)
             if (isOpen) {
                 item {
                     Row(
@@ -183,7 +184,7 @@ fun CanteenDetailScreen(
                             .fillMaxWidth(),
                         horizontalArrangement = Arrangement.Center,
                     ) {
-                        OccupancyChip(occupancy = occupancy, isOpen = true)
+                        OccupancyChip(live = occupancy, isOpen = true)
                     }
                 }
             }
