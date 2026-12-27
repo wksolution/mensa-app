@@ -49,7 +49,10 @@ pushed here by hand). The pieces:
 3. **It waits for the processed build** (up to 90 minutes for the Xcode Cloud
    build + Apple's processing), creates the App Store version with the tag's
    version string, attaches the build, writes the notes into every enabled
-   localization, and **submits for review**. `releaseType` is
+   localization, and **submits for review**. It also writes the description
+   from `store/appstore/<locale>/description.txt` of the tagged commit, so
+   change it there, not in App Store Connect: a text edited by hand is
+   overwritten by the next release. `releaseType` is
    `AFTER_APPROVAL`, so the update goes live automatically once Apple
    approves it.
 

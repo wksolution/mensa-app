@@ -21,7 +21,9 @@ then drives the App Store Connect API:
      with releaseType AFTER_APPROVAL, i.e. auto-release once approved.
   5. Attach the build and write the "What's New" text for every enabled
      localization (German locales get the German notes, everything else the
-     English notes).
+     English notes). Also write the description from store/appstore/<locale>/
+     of the tagged commit, where it differs: Apple lets it change only
+     together with a new version. Other listing texts are left alone.
   6. Submit for review. A previous release still waiting for review is
      withdrawn first (before step 4: Apple allows no new version while one is
      submitted) and its version retargeted; an actively IN_REVIEW submission is
@@ -53,6 +55,7 @@ import sys
 import time
 import zipfile
 from collections.abc import Callable
+from pathlib import Path
 
 import jwt  # PyJWT with the [crypto] extra
 import requests
@@ -60,6 +63,8 @@ import requests
 BASE_URL = "https://api.appstoreconnect.apple.com"
 DEFAULT_BUNDLE_ID = "com.lkaesberg.mensaapp.ComposeApp"
 TOKEN_LIFETIME_SECONDS = 15 * 60  # Apple allows at most 20 minutes
+DEFAULT_STORE_DIR = Path(__file__).resolve().parent.parent / "store" / "appstore"
+MAX_DESCRIPTION_LENGTH = 4000  # App Store limit
 
 # appStoreVersions in these states can be edited/retargeted; anything else is
 # submitted, live, or historical and blocks lower-or-equal version numbers.
@@ -1085,6 +1090,71 @@ def set_whats_new(api: AppStoreConnect, version_id: str, notes: dict) -> None:
         log(f"Set What's New for locale {locale}.")
 
 
+def load_descriptions(store_dir: Path) -> dict[str, str]:
+    """The descriptions in store/appstore, by locale ("de-DE": "Was gibt's …").
+
+    Checked before the long wait for the build, so a text Apple would refuse
+    fails the run at once.
+    """
+    descriptions = {}
+    for path in sorted(store_dir.glob("*/description.txt")):
+        text = path.read_text(encoding="utf-8").strip()
+        if not text:
+            fail(f"{path} is empty; the App Store needs a description.")
+        if len(text) > MAX_DESCRIPTION_LENGTH:
+            fail(
+                f"{path} has {len(text)} characters; the App Store allows "
+                f"{MAX_DESCRIPTION_LENGTH}."
+            )
+        descriptions[path.parent.name] = text
+    if not descriptions:
+        log(f"No descriptions in {store_dir}; keeping the ones in App Store Connect.")
+    return descriptions
+
+
+def description_for(locale: str, descriptions: dict[str, str]) -> str | None:
+    """The text for a locale, else one in the same language (en-GB: en-US)."""
+    if locale in descriptions:
+        return descriptions[locale]
+    language = locale.split("-")[0].lower()
+    for candidate, text in descriptions.items():
+        if candidate.split("-")[0].lower() == language:
+            return text
+    return None
+
+
+def set_descriptions(
+    api: AppStoreConnect, version_id: str, descriptions: dict[str, str]
+) -> None:
+    if not descriptions:
+        return
+    localizations = api.paged_data(
+        f"/v1/appStoreVersions/{version_id}/appStoreVersionLocalizations",
+        limit="50",
+    )
+    for localization in localizations:
+        locale = localization["attributes"].get("locale", "")
+        text = description_for(locale, descriptions)
+        if text is None:
+            log(f"No description for locale {locale} in the repository; left as it is.")
+            continue
+        if (localization["attributes"].get("description") or "").strip() == text:
+            log(f"Description for locale {locale} is up to date.")
+            continue
+        api.request(
+            "PATCH",
+            f"/v1/appStoreVersionLocalizations/{localization['id']}",
+            body={
+                "data": {
+                    "type": "appStoreVersionLocalizations",
+                    "id": localization["id"],
+                    "attributes": {"description": text},
+                }
+            },
+        )
+        log(f"Set the description for locale {locale}.")
+
+
 def submission_contains_version(
     api: AppStoreConnect, submission_id: str, version_id: str
 ) -> bool:
@@ -1234,6 +1304,12 @@ def main() -> int:
         "--tag",
         help="The release tag, to start its Xcode Cloud build if needed (default: v<version>)",
     )
+    parser.add_argument(
+        "--store-dir",
+        type=Path,
+        default=DEFAULT_STORE_DIR,
+        help="Folder with <locale>/description.txt (default: store/appstore)",
+    )
     args = parser.parse_args()
 
     issuer_id = (os.environ.get("ASC_ISSUER_ID") or "").strip()
@@ -1250,6 +1326,7 @@ def main() -> int:
 
     with open(args.notes, encoding="utf-8") as handle:
         notes = json.load(handle)
+    descriptions = load_descriptions(args.store_dir)
 
     api = AppStoreConnect(issuer_id, key_id, private_key)
 
@@ -1273,6 +1350,7 @@ def main() -> int:
     version_id = ensure_version(api, app_id, versions, args.version)
     attach_build(api, version_id, build_id)
     set_whats_new(api, version_id, notes)
+    set_descriptions(api, version_id, descriptions)
 
     submit_for_review(api, app_id, version_id, args.version)
     log(
