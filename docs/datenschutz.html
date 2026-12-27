@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Datenschutzerklärung – Mensa Göttingen App</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="legal.css">
+</head>
+<body>
+<main>
+    <header class="page">
+        <img src="app-icon.png" width="48" height="48" alt="">
+        <div>
+            <div class="app">Mensa Göttingen</div>
+            <div class="note">Inoffizielle App – Daten: Studierendenwerk Göttingen</div>
+        </div>
+    </header>
+    <nav class="pages">
+        <a href="./">Zur App</a>
+        <a href="impressum.html">Impressum</a>
+        <a href="privacy.html">English</a>
+    </nav>
+
+    <h1>Datenschutzerklärung</h1>
+    <p class="updated">Stand: 27. Dezember 2026. Gilt für die App „Mensa Göttingen“ (Android, iOS) und die Website mensa.larskaesberg.de. Die deutsche Fassung ist maßgeblich, die <a href="privacy.html">englische</a> ist eine Übersetzung.</p>
+
+    <div class="box">
+        <strong>Kurz gesagt:</strong>
+        <ul>
+            <li>Es gibt kein Konto, keine Anmeldung, keine Werbung, kein Tracking und keine Analyse-Dienste. Die App fragt weder deinen Standort noch deine Kontakte oder deine Fotomediathek ab.</li>
+            <li>Die App erzeugt beim ersten Start eine zufällige Installations-ID. Über sie hängen deine Fotos, Likes, Bewertungen und Meldungen zusammen, nicht über deinen Namen.</li>
+            <li>Fotos lädst du freiwillig hoch. Vor der Veröffentlichung prüft sie ein KI-Dienst von OpenAI. Danach sind sie für alle in der App und im Web sichtbar, bis sie gelöscht werden.</li>
+            <li>Unsere Daten liegen bei Supabase in Frankfurt am Main. Die Website liegt bei GitHub Pages.</li>
+        </ul>
+    </div>
+
+    <h2 id="verantwortlicher">1. Verantwortlicher</h2>
+    <address>
+        <p><strong>Lars Kaesberg</strong></p>
+        <!-- OWNER TODO: same postal address as in impressum.html. -->
+        <p class="placeholder">[PLATZHALTER – Anschrift fehlt: Straße und Hausnummer, PLZ und Ort vom Betreiber einzutragen]</p>
+        <p>E-Mail: <a href="mailto:sral1248@gmail.com">sral1248@gmail.com</a></p>
+    </address>
+    <p>Ein Datenschutzbeauftragter ist nicht bestellt. Die App ist ein privates Projekt und kein Angebot des Studierendenwerks Göttingen.</p>
+
+    <h2 id="website">2. Aufruf der Website (GitHub Pages)</h2>
+    <p>Die Website wird über GitHub Pages ausgeliefert (GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA, ein Unternehmen von Microsoft). Beim Aufruf verarbeitet GitHub technisch notwendige Daten, vor allem deine IP-Adresse, Zeitpunkt, aufgerufene Datei und Browserangaben, um die Seite auszuliefern und den Dienst abzusichern. Wir selbst erhalten diese Protokolle nicht. Rechtsgrundlage ist unser berechtigtes Interesse an einer zuverlässigen Bereitstellung (Art. 6 Abs. 1 lit. f DSGVO). Dabei können Daten in die USA übertragen werden; GitHub ist unter dem EU-US Data Privacy Framework zertifiziert. Mehr dazu in der <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">Datenschutzerklärung von GitHub</a>.</p>
+    <p>Die Website lädt keine Schriften, Skripte oder anderen Inhalte von Dritten nach und setzt keine eigenen Cookies. Die Links zum App Store und zu Google Play rufen deren Seiten erst auf, wenn du sie antippst.</p>
+
+    <h2 id="backend">3. Speisepläne und Server (Supabase)</h2>
+    <p>App und Website laden Speisepläne, Preise, Öffnungszeiten, Auslastung und Bilder von unserem Backend bei Supabase (Supabase, Inc., 970 Toa Payoh North #07-04, Singapur 318992). Datenbank und Bildspeicher unseres Projekts liegen in der AWS-Region eu-central-1 (Frankfurt am Main). Bei jeder Anfrage verarbeitet Supabase technisch notwendige Daten wie deine IP-Adresse, den Zeitpunkt und die Anfrage selbst und führt darüber Protokolle. Anfragen laufen über das Netz von Cloudflare, das Supabase vorschaltet; dabei kann Supabase ein technisch notwendiges Cookie zum Schutz vor automatisierten Zugriffen (<code>__cf_bm</code>) setzen. Rechtsgrundlage ist unser berechtigtes Interesse am Betrieb der App (Art. 6 Abs. 1 lit. f DSGVO). Supabase arbeitet für uns als Auftragsverarbeiter; ein Zugriff aus Staaten außerhalb der EU, etwa durch den Support von Supabase, ist nicht ausgeschlossen und wird über Standardvertragsklauseln abgesichert. Mehr dazu in der <a href="https://supabase.com/privacy" rel="noopener">Datenschutzerklärung von Supabase</a>.</p>
+    <p>Das Abrufen von Speiseplänen, Preisen, Öffnungszeiten und Auslastung geschieht ohne die Installations-ID.</p>
+
+    <h2 id="installations-id">4. Installations-ID</h2>
+    <p>Beim ersten Start erzeugt die App (auch die Web-App im Browser) eine zufällige Kennung (UUID) und speichert sie auf deinem Gerät. Sie wird nicht aus deinem Namen, deiner Telefonnummer oder Gerätemerkmalen abgeleitet. Weil es kein Konto gibt, ist sie das Einzige, woran der Server eine Installation wiedererkennt.</p>
+    <p>Die App sendet die Installations-ID an unser Backend,</p>
+    <ul>
+        <li>wenn ein Gästefoto auf deinem Bildschirm erscheint: Die App meldet das Foto einmal als gesehen. Der Server zählt nur mit und nutzt die ID dabei allein, um deine eigenen Fotos auszunehmen; wer welches Foto gesehen hat, wird nicht gespeichert;</li>
+        <li>wenn du ein Gericht mit Gästefotos öffnest: um den Fotografen-Namen, die Likes und bei eigenen Fotos die Zahl der Betrachter zu laden;</li>
+        <li>wenn du bewertest, ein Foto hochlädst, likst, meldest oder löschst, die Rangliste öffnest oder Geräte verbindest;</li>
+        <li>für den Wochenbericht zu deinen Fotos (Abschnitt 6), solange er eingeschaltet ist;</li>
+        <li>beim Start der App, wenn du den Foto-Regeln zugestimmt oder Geräte verbunden hast, um deine eigenen Fotos, Bewertungen und Favoriten abzugleichen.</li>
+    </ul>
+    <p>Auf dem Server gespeichert wird die ID zusammen mit deinen Fotos und Foto-Versuchen, Bewertungen, Likes, Meldungen, der Ranglisten-Einstellung und, wenn du Geräte verbindest, deinen Favoriten. Rechtsgrundlage ist unser berechtigtes Interesse daran, diese Funktionen ohne Konto anzubieten, Mehrfachzählungen zu verhindern und Missbrauch zu begrenzen (Art. 6 Abs. 1 lit. f DSGVO), bei Fotos deine Einwilligung (Abschnitt 5).</p>
+    <p>Die ID verschwindet von deinem Gerät, wenn du die App deinstallierst oder ihre Daten löschst, im Browser, wenn du die Website-Daten löschst. Die dazu auf dem Server gespeicherten Einträge bleiben bestehen, bis sie gelöscht werden (Abschnitte 5 bis 9 und 12).</p>
+
+    <h2 id="fotos">5. Fotos von Gerichten</h2>
+    <p id="photos-ratings">Fotos hochzuladen ist freiwillig und erst möglich, nachdem du den Foto-Regeln in der App zugestimmt hast. Das geht ab 16 Jahren.</p>
+    <h3>Aufnahme</h3>
+    <p>Fotos entstehen nur mit der Kamera in der App; auf deine Fotomediathek greift die App nicht zu. Während die Kamera offen ist, liest die App den Lagesensor deines Geräts, um anzuzeigen, ob du es flach hältst. Diese Werte bleiben auf dem Gerät. Das Foto wird auf dem Gerät quadratisch zugeschnitten, auf höchstens 1024 Pixel verkleinert und ohne Metadaten wie Standort oder Kameramodell gespeichert. Es wird nicht in deiner Galerie abgelegt.</p>
+    <h3>Automatische Prüfung durch OpenAI</h3>
+    <p>Unser Backend kodiert das Foto neu und schickt es zur Prüfung an OpenAI (OpenAI, L.L.C., 1455 3rd Street, San Francisco, CA 94158, USA). Übermittelt werden das Foto, der Name des Gerichts mit Beilagen und eine Kennung, die aus deiner Installations-ID per Hash (SHA-256, gekürzt) gebildet wird, damit OpenAI Missbrauch einer Installation zuordnen kann, ohne die ID selbst zu erhalten. OpenAI bewertet, ob das Foto Essen zeigt, ob es zum Gericht passt, ob Personen zu sehen sind und ob es anstößig ist. Die Entscheidung über die Veröffentlichung fällt automatisch nach festen Schwellenwerten; du erfährst das Ergebnis sofort und kannst ein neues Foto machen. OpenAI verarbeitet die Daten in den USA und kann Anfragen nach seinen Bedingungen für begrenzte Zeit zur Missbrauchserkennung speichern. Mehr dazu in der <a href="https://openai.com/policies/privacy-policy" rel="noopener">Datenschutzerklärung von OpenAI</a>.</p>
+    <h3>Veröffentlichung</h3>
+    <p>Ein freigegebenes Foto wird bei Supabase gespeichert und ist für alle in der App und auf der Website beim Gericht oder bei der Beilage zu sehen, zusammen mit deinem zufälligen Fotografen-Namen (Abschnitt 6). Die Bilddatei ist über ihre Adresse öffentlich abrufbar. Zum Foto speichern wir die Installations-ID, das Gericht, den Zeitpunkt, die Dateigröße und das Prüfergebnis von OpenAI (Bewertungszahlen und Modell).</p>
+    <h3>Abgelehnte Fotos</h3>
+    <p>Wird ein Foto abgelehnt, speichern wir das Bild nicht. Wir protokollieren den Versuch mit Installations-ID, Gericht, Zeitpunkt, Ablehnungsgrund und den Bewertungszahlen von OpenAI, um die Prüfung einzustellen und die Zahl der Versuche zu begrenzen (höchstens 10 je Installation in 24 Stunden).</p>
+    <h3>Löschen und Sperren</h3>
+    <ul>
+        <li>Dein eigenes Foto löschst du jederzeit über „Löschen“ darunter. Die Bilddatei wird entfernt; es bleibt ein Eintrag, dass das Foto zurückgezogen wurde.</li>
+        <li>Gemeldete Fotos können ausgeblendet werden (Abschnitt 8). Ausgeblendete Fotos bewahren wir zur Prüfung auf.</li>
+        <li>Wurden zwei Fotos einer Installation nach Meldungen oder durch uns entfernt, kann diese Installation keine Fotos mehr hochladen.</li>
+    </ul>
+    <h3>Rechtsgrundlage und Widerruf</h3>
+    <p>Rechtsgrundlage für Upload, Prüfung und Veröffentlichung ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO), für die Übermittlung an OpenAI in die USA zusätzlich Art. 49 Abs. 1 lit. a DSGVO, soweit kein anderer Übermittlungsmechanismus greift. Du kannst die Einwilligung jederzeit für die Zukunft widerrufen, indem du deine Fotos löschst oder uns schreibst. Protokolle zu abgelehnten Fotos und Sperren stützen wir auf unser berechtigtes Interesse am Schutz vor Missbrauch (Art. 6 Abs. 1 lit. f DSGVO).</p>
+    <h3>Rechte am Foto</h3>
+    <p>Mit dem Upload räumst du uns das einfache, nicht ausschließliche Recht ein, dein Foto zu speichern, zu verkleinern und in der App und im Web zu zeigen, bis es gelöscht wird.</p>
+
+    <h2 id="fotografen">6. Fotografen-Name, Aufrufe, Rangliste und Wochenbericht</h2>
+    <ul>
+        <li><strong>Fotografen-Name.</strong> Unter einem Foto steht ein zufälliger Name wie „Hungriger Knödel“. Er wird aus einer Zahl gebildet, die der Server aus der Installations-ID berechnet und die sich nicht zur ID zurückrechnen lässt. Dieselbe Installation hat immer denselben Namen; Fotos derselben Installation sind also als zusammengehörig erkennbar.</li>
+        <li><strong>Aufrufe.</strong> Zu jedem Foto zählt der Server, wie oft es gesehen wurde, insgesamt und je Tag (die Tageswerte 60 Tage lang). Nur wer das Foto hochgeladen hat, sieht die Zahl.</li>
+        <li><strong>Rangliste.</strong> Die Rangliste zeigt die Fotografen-Namen mit Zahl der Fotos, Aufrufe und Likes, dazu Stufen und eine wöchentliche Krone. Sie ist für alle sichtbar. Du kannst dich unter Einstellungen → Fotos → „Rangliste &amp; Wochenbericht“ herausnehmen; die Einstellung speichern wir mit der Installations-ID. Dein Name steht weiter unter deinen Fotos.</li>
+        <li><strong>Wochenbericht.</strong> Auf Android und iOS kann dir die App einmal pro Woche anzeigen, wie viele deine Fotos gesehen haben. Dafür ruft sie die Zahlen mit der Installations-ID ab, auf Android auch, wenn du noch kein Foto hochgeladen hast. Das lässt sich mit derselben Einstellung abschalten.</li>
+    </ul>
+    <p>Rechtsgrundlage ist unser berechtigtes Interesse, das Fotografieren sichtbar zu würdigen (Art. 6 Abs. 1 lit. f DSGVO).</p>
+
+    <h2 id="bewertungen">7. Bewertungen und Likes</h2>
+    <p>Wenn du ein Gericht mit Sternen bewertest, speichern wir Gericht, Sterne, Zeitpunkt und Installations-ID. Angezeigt werden nur Durchschnitt und Anzahl. Wenn du ein Foto likst, speichern wir Foto, Zeitpunkt und Installations-ID; angezeigt wird die Zahl der Likes. Ein zurückgenommenes Like wird gelöscht. Rechtsgrundlage ist unser berechtigtes Interesse, Bewertungen ohne Konto anzubieten und jede Installation nur einmal zu zählen (Art. 6 Abs. 1 lit. f DSGVO).</p>
+
+    <h2 id="meldungen">8. Fotos melden</h2>
+    <p>Wenn du ein Foto meldest, speichern wir Foto, Grund, Zeitpunkt und Installations-ID. Für dich wird das Foto sofort ausgeblendet. Meldest du, dass ein Foto eine Person oder persönliche Daten zeigt, blenden wir es schon nach der ersten Meldung für alle aus und prüfen es. Sonst wird ein Foto nach Meldungen von fünf Installationen ausgeblendet. Rechtsgrundlage ist unser berechtigtes Interesse und unsere Pflicht, rechtswidrige Inhalte zu entfernen (Art. 6 Abs. 1 lit. f und c DSGVO).</p>
+    <p><strong>Du bist auf einem Foto zu sehen und nutzt die App nicht?</strong> Schreib an <a href="mailto:sral1248@gmail.com">sral1248@gmail.com</a>, am besten mit Gericht, Mensa und Datum. Wir nehmen das Foto heraus und nutzen deine Angaben nur, um dein Anliegen zu bearbeiten.</p>
+
+    <h2 id="geraete">9. Geräte verbinden und Favoriten</h2>
+    <p>Favoriten liegen zunächst nur auf deinem Gerät. Unter Einstellungen → „Geräte verbinden“ kannst du zwei Geräte (auch die Website) mit einem Code koppeln. Der Code gilt 10 Minuten und einmal; falsche Eingaben protokollieren wir einen Tag lang je Installation, um Ausprobieren zu begrenzen. Das Gerät, das den Code eingibt, übernimmt die Installations-ID des anderen; seine Fotos, Likes, Bewertungen, Meldungen, die Ranglisten-Einstellung und Favoriten gehen auf diese ID über.</p>
+    <p>Sobald du einen Code anzeigst oder eingibst, speichert die App deine Favoriten (Namen der Gerichte und Beilagen) mit der Installations-ID auf unserem Server und gleicht sie danach bei jeder Änderung ab. Das gilt auch, wenn die Kopplung nicht zustande kommt. Eine Funktion zum Trennen gibt es in der App nicht; schreib uns, wenn wir die auf dem Server gespeicherten Favoriten löschen sollen. Rechtsgrundlage ist, dass wir die von dir gewünschte Funktion bereitstellen (Art. 6 Abs. 1 lit. b DSGVO, hilfsweise lit. f).</p>
+
+    <h2 id="geraet">10. Was auf deinem Gerät gespeichert wird</h2>
+    <p>Die App speichert Einstellungen und Daten lokal: in den App-Einstellungen von Android und iOS, im Browser im Local Storage der Website. Das sind die Installations-ID, deine Favoriten, deine eigenen Bewertungen, Listen deiner eigenen, gemeldeten und bereits gezählten Fotos, die Zustimmung zu den Foto-Regeln, Sprache, Personengruppe, gewählte Mensen, Erscheinungsbild, Benachrichtigungs-Einstellungen, der Stand der Geräte-Kopplung, ob Hinweise schon gezeigt wurden, sowie eine Kopie der zuletzt geladenen Speisepläne für die Nutzung ohne Netz. Die Speicherung ist nötig, damit die App wie von dir gewünscht funktioniert (§ 25 Abs. 2 Nr. 2 TDDDG).</p>
+    <p><strong>Android-Backup.</strong> Auf Android sind diese App-Einstellungen, einschließlich Installations-ID, Favoriten und Bewertungen, nicht von der Geräte-Sicherung ausgenommen. Wenn du die Sicherung deines Android-Geräts oder die Übertragung auf ein neues Gerät nutzt, werden sie darin mitgesichert und gegebenenfalls in deinem Google-Konto gespeichert. Das steuerst du in den Einstellungen deines Geräts; dafür gilt die Datenschutzerklärung von Google.</p>
+
+    <h2 id="benachrichtigungen">11. Benachrichtigungen</h2>
+    <p>Erinnerungen an Favoriten und der Wochenbericht sind lokale Benachrichtigungen. Die App plant sie auf deinem Gerät und lädt dafür im Hintergrund den Speiseplan. Es gibt keinen Push-Dienst; wir speichern kein Push-Token und erfahren nicht, welche Erinnerungen du bekommst. Der Abgleich mit deinen Favoriten geschieht auf dem Gerät.</p>
+
+    <h2 id="speicherdauer">12. Speicherdauer</h2>
+    <table>
+        <tr><th>Daten</th><th>Dauer</th></tr>
+        <tr><td>Veröffentlichte Fotos</td><td>bis du sie löschst, sie nach Meldungen entfernt werden oder wir den Dienst einstellen</td></tr>
+        <tr><td>Einträge zu Fotos und Foto-Versuchen (auch abgelehnte und zurückgezogene), Bewertungen, Likes, Meldungen, Ranglisten-Einstellung, Favoriten verbundener Geräte</td><td>derzeit ohne feste Frist, solange die Funktion besteht; auf Anfrage löschen wir sie früher</td></tr>
+        <tr><td>Aufrufe je Tag</td><td>60 Tage</td></tr>
+        <tr><td>Codes zum Verbinden</td><td>10 Minuten, bei Einlösung sofort gelöscht</td></tr>
+        <tr><td>Falsch eingegebene Codes</td><td>1 Tag</td></tr>
+        <tr><td>Server-Protokolle bei Supabase und GitHub</td><td>nach den Fristen dieser Anbieter</td></tr>
+    </table>
+
+    <h2 id="empfaenger">13. Empfänger</h2>
+    <ul>
+        <li>Supabase, Inc. (Datenbank, Bildspeicher, Server-Funktionen; Region Frankfurt am Main), als Auftragsverarbeiter</li>
+        <li>OpenAI, L.L.C., USA (Prüfung hochgeladener Fotos)</li>
+        <li>GitHub, Inc., USA (Auslieferung der Website)</li>
+        <li>Alle Nutzerinnen und Nutzer von App und Website sehen veröffentlichte Fotos, Fotografen-Namen, Likes und die Rangliste.</li>
+    </ul>
+    <p>Die Bilder der Gerichte ohne Gästefoto erzeugt ein KI-Dienst von OpenAI aus dem Namen des Gerichts; dabei werden keine Daten von Nutzern übermittelt. Speisepläne, Öffnungszeiten und Auslastung ruft unser Server beim Studierendenwerk Göttingen ab, ebenfalls ohne Daten von Nutzern. Wir verkaufen keine Daten und geben sie nicht zu Werbezwecken weiter.</p>
+    <p>Wenn du die App aus dem App Store oder von Google Play lädst, verarbeiten Apple oder Google dabei Daten in eigener Verantwortung.</p>
+
+    <h2 id="rechte">14. Deine Rechte</h2>
+    <p>Du hast das Recht auf Auskunft (Art. 15 DSGVO), Berichtigung (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit (Art. 20) und darauf, eine Einwilligung jederzeit für die Zukunft zu widerrufen (Art. 7 Abs. 3). <strong>Soweit wir Daten auf Grundlage berechtigter Interessen verarbeiten, kannst du aus Gründen, die sich aus deiner besonderen Situation ergeben, widersprechen (Art. 21 DSGVO).</strong></p>
+    <p>Schreib dazu an <a href="mailto:sral1248@gmail.com">sral1248@gmail.com</a>. Weil wir deinen Namen nicht kennen, können wir Einträge nur über die Installations-ID oder über ein bestimmtes Foto (Gericht, Mensa, Datum) zuordnen; wir helfen dir dabei, das Passende zu finden.</p>
+    <p>Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel bei der an deinem Wohnort.</p>
+
+    <h2 id="minderjaehrige">15. Minderjährige</h2>
+    <p>Die App kann ohne Altersgrenze genutzt werden. Fotos hochladen darfst du erst ab 16 Jahren.</p>
+
+    <h2 id="aenderungen">16. Änderungen</h2>
+    <p>Wir passen diese Erklärung an, wenn sich die App ändert. Es gilt die jeweils hier veröffentlichte Fassung.</p>
+</main>
+<footer class="page">Mensa Göttingen · <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <a href="privacy.html">Privacy</a></footer>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Policy – Mensa Göttingen App</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="legal.css">
+</head>
+<body>
+<main>
+    <header class="page">
+        <img src="app-icon.png" width="48" height="48" alt="">
+        <div>
+            <div class="app">Mensa Göttingen</div>
+            <div class="note">Unofficial app – data: Studierendenwerk Göttingen</div>
+        </div>
+    </header>
+    <nav class="pages">
+        <a href="./">Open the app</a>
+        <a href="impressum.html#english">Imprint</a>
+        <a href="datenschutz.html">Deutsch</a>
+    </nav>
+
+    <h1>Privacy Policy</h1>
+    <p class="updated">Last updated: 27 December 2026. Applies to the app “Mensa Göttingen” (Android, iOS) and the website mensa.larskaesberg.de. This is a translation; the <a href="datenschutz.html">German version</a> is the authoritative one.</p>
+
+    <div class="box">
+        <strong>In short:</strong>
+        <ul>
+            <li>There is no account, no sign-in, no advertising, no tracking and no analytics. The app does not ask for your location, your contacts or your photo library.</li>
+            <li>On first start the app creates a random installation ID. Your photos, likes, ratings and reports are linked through it, not through your name.</li>
+            <li>Uploading photos is voluntary. Before a photo is published, an AI service by OpenAI checks it. After that everyone can see it in the app and on the web until it is deleted.</li>
+            <li>Our data is stored with Supabase in Frankfurt am Main, Germany. The website is hosted on GitHub Pages.</li>
+        </ul>
+    </div>
+
+    <h2 id="controller">1. Controller</h2>
+    <address>
+        <p><strong>Lars Kaesberg</strong></p>
+        <p class="placeholder">[PLACEHOLDER – postal address missing: street and house number, postcode and town to be filled in by the operator]</p>
+        <p>E-mail: <a href="mailto:sral1248@gmail.com">sral1248@gmail.com</a></p>
+    </address>
+    <p>No data protection officer has been appointed. The app is a private project and not a service of Studierendenwerk Göttingen.</p>
+
+    <h2 id="website">2. Visiting the website (GitHub Pages)</h2>
+    <p>The website is served by GitHub Pages (GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, USA, a Microsoft company). When you open it, GitHub processes technically necessary data, mainly your IP address, the time, the file requested and browser details, to deliver the page and secure the service. We do not receive these logs ourselves. The legal basis is our legitimate interest in providing the site reliably (Art. 6(1)(f) GDPR). Data may be transferred to the USA; GitHub is certified under the EU-US Data Privacy Framework. See <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub's privacy statement</a>.</p>
+    <p>The website loads no fonts, scripts or other content from third parties and sets no cookies of its own. The links to the App Store and Google Play only contact those sites when you tap them.</p>
+
+    <h2 id="backend">3. Menus and servers (Supabase)</h2>
+    <p>The app and the website load menus, prices, opening hours, occupancy and images from our backend at Supabase (Supabase, Inc., 970 Toa Payoh North #07-04, Singapore 318992). Our project's database and image storage are in the AWS region eu-central-1 (Frankfurt am Main). With every request Supabase processes technically necessary data such as your IP address, the time and the request itself, and keeps logs of it. Requests pass through Cloudflare's network, which Supabase puts in front of its service; Supabase may set a technically necessary cookie that protects against automated access (<code>__cf_bm</code>). The legal basis is our legitimate interest in running the app (Art. 6(1)(f) GDPR). Supabase acts as our processor; access from countries outside the EU, for example by Supabase support, cannot be ruled out and is covered by standard contractual clauses. See <a href="https://supabase.com/privacy" rel="noopener">Supabase's privacy policy</a>.</p>
+    <p>Menus, prices, opening hours and occupancy are loaded without the installation ID.</p>
+
+    <h2 id="installation-id">4. Installation ID</h2>
+    <p>On first start the app (including the web app in your browser) creates a random identifier (UUID) and stores it on your device. It is not derived from your name, phone number or device hardware. As there is no account, it is the only thing by which the server recognises an installation.</p>
+    <p>The app sends the installation ID to our backend</p>
+    <ul>
+        <li>when a guest photo appears on your screen: the app reports the photo as seen once. The server only counts, and uses the ID solely to leave out your own photos; who saw which photo is not stored;</li>
+        <li>when you open a dish with guest photos: to load the photographer name, the likes and, for your own photos, how many people saw them;</li>
+        <li>when you rate, upload, like, report or delete a photo, open the leaderboard or connect devices;</li>
+        <li>for the weekly report on your photos (section 6), while it is switched on;</li>
+        <li>when the app starts, if you have accepted the photo rules or connected devices, to sync your own photos, ratings and favourites.</li>
+    </ul>
+    <p>On the server the ID is stored with your photos and photo attempts, ratings, likes, reports, the leaderboard setting and, if you connect devices, your favourites. The legal basis is our legitimate interest in offering these features without an account, preventing double counting and limiting abuse (Art. 6(1)(f) GDPR), and for photos your consent (section 5).</p>
+    <p>The ID is gone from your device when you uninstall the app or clear its data, in the browser when you clear the website's data. The entries stored on the server remain until they are deleted (sections 5 to 9 and 12).</p>
+
+    <h2 id="photos">5. Photos of dishes</h2>
+    <p>Uploading photos is voluntary and only possible after you have accepted the photo rules in the app. You must be at least 16.</p>
+    <h3>Taking the photo</h3>
+    <p>Photos are only taken with the camera inside the app; the app does not access your photo library. While the camera is open, the app reads your device's motion sensor to show whether you are holding it flat. These values stay on the device. The photo is cropped to a square on the device, reduced to at most 1024 pixels and stored without metadata such as location or camera model. It is not saved to your gallery.</p>
+    <h3>Automatic check by OpenAI</h3>
+    <p>Our backend re-encodes the photo and sends it to OpenAI for checking (OpenAI, L.L.C., 1455 3rd Street, San Francisco, CA 94158, USA). We transmit the photo, the name of the dish with its sides, and an identifier formed from your installation ID by hashing (SHA-256, truncated), so that OpenAI can attribute abuse to an installation without receiving the ID itself. OpenAI rates whether the photo shows food, whether it matches the dish, whether people are visible and whether it is inappropriate. The decision to publish is made automatically using fixed thresholds; you see the result at once and can take a new photo. OpenAI processes the data in the USA and may keep requests for a limited time for abuse detection under its own terms. See <a href="https://openai.com/policies/privacy-policy" rel="noopener">OpenAI's privacy policy</a>.</p>
+    <h3>Publication</h3>
+    <p>An approved photo is stored with Supabase and shown to everyone in the app and on the website next to the dish or side, together with your random photographer name (section 6). The image file can be retrieved publicly through its address. With the photo we store the installation ID, the dish, the time, the file size and OpenAI's check result (scores and model).</p>
+    <h3>Rejected photos</h3>
+    <p>If a photo is rejected, we do not store the image. We log the attempt with installation ID, dish, time, reason for rejection and OpenAI's scores, to tune the check and to limit the number of attempts (at most 10 per installation in 24 hours).</p>
+    <h3>Deletion and blocking</h3>
+    <ul>
+        <li>You can delete your own photo at any time with “Delete” below it. The image file is removed; a record that the photo was withdrawn remains.</li>
+        <li>Reported photos can be hidden (section 8). We keep hidden photos for review.</li>
+        <li>If two photos of an installation were removed after reports or by us, that installation can no longer upload photos.</li>
+    </ul>
+    <h3>Legal basis and withdrawal</h3>
+    <p>The legal basis for upload, check and publication is your consent (Art. 6(1)(a) GDPR), and for the transfer to OpenAI in the USA additionally Art. 49(1)(a) GDPR where no other transfer mechanism applies. You can withdraw your consent at any time for the future by deleting your photos or writing to us. Logs of rejected photos and blocks are based on our legitimate interest in protection against abuse (Art. 6(1)(f) GDPR).</p>
+    <h3>Rights to the photo</h3>
+    <p>By uploading you give us a simple, non-exclusive right to store your photo, resize it and show it in the app and on the web until it is deleted.</p>
+
+    <h2 id="photographers">6. Photographer name, views, leaderboard and weekly report</h2>
+    <ul>
+        <li><strong>Photographer name.</strong> Below a photo there is a random name such as “Hungry Dumpling”. It is built from a number the server computes from the installation ID and that cannot be turned back into the ID. The same installation always has the same name, so photos from the same installation can be recognised as belonging together.</li>
+        <li><strong>Views.</strong> For each photo the server counts how often it was seen, in total and per day (the daily values for 60 days). Only the person who uploaded the photo sees the number.</li>
+        <li><strong>Leaderboard.</strong> The leaderboard shows photographer names with their number of photos, views and likes, plus levels and a weekly crown. Everyone can see it. You can take yourself off it under Settings → Photos → “Leaderboard &amp; weekly report”; we store this setting with the installation ID. Your name still appears below your photos.</li>
+        <li><strong>Weekly report.</strong> On Android and iOS the app can show you once a week how many people saw your photos. For this it fetches the numbers with the installation ID, on Android even if you have not uploaded a photo yet. The same setting turns it off.</li>
+    </ul>
+    <p>The legal basis is our legitimate interest in visibly rewarding people who take photos (Art. 6(1)(f) GDPR).</p>
+
+    <h2 id="ratings">7. Ratings and likes</h2>
+    <p>When you rate a dish with stars, we store the dish, the stars, the time and the installation ID. Only the average and the count are shown. When you like a photo, we store the photo, the time and the installation ID; the number of likes is shown. A like you take back is deleted. The legal basis is our legitimate interest in offering ratings without an account and counting each installation only once (Art. 6(1)(f) GDPR).</p>
+
+    <h2 id="reports">8. Reporting photos</h2>
+    <p>When you report a photo, we store the photo, the reason, the time and the installation ID. The photo is hidden for you at once. If you report that a photo shows a person or personal details, we hide it for everyone after the first report and review it. Otherwise a photo is hidden after reports from five installations. The legal basis is our legitimate interest and our duty to remove unlawful content (Art. 6(1)(f) and (c) GDPR).</p>
+    <p><strong>You are shown in a photo and do not use the app?</strong> Write to <a href="mailto:sral1248@gmail.com">sral1248@gmail.com</a>, ideally with the dish, canteen and date. We take the photo down and use your details only to handle your request.</p>
+
+    <h2 id="devices">9. Connecting devices and favourites</h2>
+    <p>Favourites are at first stored only on your device. Under Settings → “Connect devices” you can pair two devices (including the website) with a code. The code is valid for 10 minutes and once; we log wrong entries per installation for one day to limit guessing. The device that enters the code takes over the other one's installation ID; its photos, likes, ratings, reports, leaderboard setting and favourites move to that ID.</p>
+    <p>As soon as you show or enter a code, the app stores your favourites (names of dishes and sides) with the installation ID on our server and syncs them with every change from then on. This also applies if the pairing does not succeed. The app has no function to disconnect; write to us if you want the favourites stored on the server deleted. The legal basis is providing the feature you asked for (Art. 6(1)(b) GDPR, alternatively (f)).</p>
+
+    <h2 id="device">10. What is stored on your device</h2>
+    <p>The app stores settings and data locally: in the app settings on Android and iOS, in the website's local storage in the browser. These are the installation ID, your favourites, your own ratings, lists of your own, reported and already counted photos, your acceptance of the photo rules, language, price group, chosen canteens, appearance, notification settings, the state of device pairing, whether hints have been shown, and a copy of the menus last loaded for use without a connection. This storage is necessary for the app to work as you want it to (§ 25(2) no. 2 TDDDG).</p>
+    <p><strong>Android backup.</strong> On Android these app settings, including the installation ID, favourites and ratings, are not excluded from device backup. If you use your Android device's backup or transfer to a new device, they are included and may be stored in your Google account. You control this in your device settings; Google's privacy policy applies.</p>
+
+    <h2 id="notifications">11. Notifications</h2>
+    <p>Reminders for favourites and the weekly report are local notifications. The app schedules them on your device and loads the menu in the background for this. There is no push service; we store no push token and do not learn which reminders you receive. Matching against your favourites happens on the device.</p>
+
+    <h2 id="retention">12. Storage periods</h2>
+    <table>
+        <tr><th>Data</th><th>Period</th></tr>
+        <tr><td>Published photos</td><td>until you delete them, they are removed after reports or we shut the service down</td></tr>
+        <tr><td>Records of photos and photo attempts (including rejected and withdrawn ones), ratings, likes, reports, leaderboard setting, favourites of connected devices</td><td>currently no fixed period, for as long as the feature exists; we delete them earlier on request</td></tr>
+        <tr><td>Views per day</td><td>60 days</td></tr>
+        <tr><td>Codes for connecting</td><td>10 minutes, deleted at once when redeemed</td></tr>
+        <tr><td>Wrongly entered codes</td><td>1 day</td></tr>
+        <tr><td>Server logs at Supabase and GitHub</td><td>according to these providers' periods</td></tr>
+    </table>
+
+    <h2 id="recipients">13. Recipients</h2>
+    <ul>
+        <li>Supabase, Inc. (database, image storage, server functions; region Frankfurt am Main), as processor</li>
+        <li>OpenAI, L.L.C., USA (checking uploaded photos)</li>
+        <li>GitHub, Inc., USA (serving the website)</li>
+        <li>Everyone using the app and website sees published photos, photographer names, likes and the leaderboard.</li>
+    </ul>
+    <p>Images of dishes without a guest photo are generated by an AI service from OpenAI from the name of the dish; no user data is transmitted for this. Our server fetches menus, opening hours and occupancy from Studierendenwerk Göttingen, also without user data. We do not sell data or pass it on for advertising.</p>
+    <p>When you download the app from the App Store or Google Play, Apple or Google process data on their own responsibility.</p>
+
+    <h2 id="rights">14. Your rights</h2>
+    <p>You have the right of access (Art. 15 GDPR), rectification (Art. 16), erasure (Art. 17), restriction of processing (Art. 18), data portability (Art. 20) and to withdraw consent at any time for the future (Art. 7(3)). <strong>Where we process data on the basis of legitimate interests, you can object on grounds relating to your particular situation (Art. 21 GDPR).</strong></p>
+    <p>Write to <a href="mailto:sral1248@gmail.com">sral1248@gmail.com</a>. As we do not know your name, we can only match records through the installation ID or a specific photo (dish, canteen, date); we will help you find the right one.</p>
+    <p>You can also lodge a complaint with a data protection supervisory authority, for example the one where you live.</p>
+
+    <h2 id="minors">15. Minors</h2>
+    <p>The app can be used without an age limit. You must be at least 16 to upload photos.</p>
+
+    <h2 id="changes">16. Changes</h2>
+    <p>We update this policy when the app changes. The version published here applies.</p>
+</main>
+<footer class="page">Mensa Göttingen · <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <a href="privacy.html">Privacy</a></footer>
+</body>
+</html>

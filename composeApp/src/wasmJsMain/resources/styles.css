@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap');
-
 html, body {
     width: 100%;
     height: 100%;
@@ -107,7 +105,8 @@ canvas {
     opacity: 0.85;
 }
 
-/* Emoji font support for Compose Multiplatform Web */
+/* Fonts already on the device only: nothing is fetched from a font server.
+   (The canvas gets its emoji from a font bundled with the app, see main.kt.) */
 * {
     font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', sans-serif;
 }

@@ -8,8 +8,10 @@ menu). Menu names were checked against Google's help pages on 2026-12-04.
 
 1. Deploy the backend: `./scripts/supabase-deploy.sh` (migration + `meal-photo-upload`).
 2. Push `main`, so the new privacy policy section is online at
-   <https://mensa.larskaesberg.de/impressum.html#photos-ratings> before Google
-   reviews the app (GitHub Pages publishes `docs/impressum.html`).
+   <https://mensa.larskaesberg.de/datenschutz.html#fotos> before Google
+   reviews the app (GitHub Pages publishes `docs/`; since 2026-12-27 the privacy
+   policy is `docs/datenschutz.html`, in English `docs/privacy.html`, and
+   `docs/impressum.html` is the imprint, which forwards the old anchor).
 
 ---
 
@@ -19,7 +21,7 @@ menu). Menu names were checked against Google's help pages on 2026-12-04.
 
 | Field | Value |
 |---|---|
-| Privacy policy URL | `https://mensa.larskaesberg.de/impressum.html` (same as before, no change) |
+| Privacy policy URL | `https://mensa.larskaesberg.de/datenschutz.html` (was `impressum.html` until 2026-12-27; change it once the new page is online) |
 
 Google also wants the policy linked **inside the app**. That is now done
 (Settings › Rechtliches › Datenschutzerklärung, and on the photo rules screen).
@@ -44,7 +46,7 @@ German console labels in brackets.
 | Is all of the user data collected by your app encrypted in transit? (… bei der Übertragung verschlüsselt?) | **Yes** (Ja) |
 | Which account creation methods does your app support? (Welche der folgenden Methoden zur Kontoerstellung …?) | Only **My app does not allow users to create an account** (Nutzer können in meiner App kein Konto erstellen). The random install ID is not an account (no sign-in) |
 | Can users log in with accounts created outside the app? (Können sich Nutzer mit Konten anmelden, die außerhalb der App erstellt wurden?) | **No** (Nein) |
-| Do you provide a way for users to request that their data is deleted? (Können Nutzer bei dir anfordern, dass ihre Daten gelöscht werden?) | **Yes** (Ja). Section 14 of the privacy policy explains how: "Melden" on your own photo, or email. If it asks for a link: `https://mensa.larskaesberg.de/impressum.html#photos-ratings` |
+| Do you provide a way for users to request that their data is deleted? (Können Nutzer bei dir anfordern, dass ihre Daten gelöscht werden?) | **Yes** (Ja). Sections 5 and 14 of the privacy policy explain how: "Löschen" below your own photo, or email. If it asks for a link: `https://mensa.larskaesberg.de/datenschutz.html#fotos` |
 | Additional badges (Zusätzliche Logos) | Skip both (independent security review, UPI) |
 
 ### Page "Data types": tick these

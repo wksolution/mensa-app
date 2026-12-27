@@ -1,575 +1,85 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="de">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Privacy Policy - Mensa Göttingen App</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-            line-height: 1.6;
-            color: #333;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            min-height: 100vh;
-            padding: 20px;
-        }
-
-        .container {
-            max-width: 800px;
-            margin: 0 auto;
-            background: white;
-            border-radius: 20px;
-            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
-            overflow: hidden;
-        }
-
-        .header {
-            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
-            color: white;
-            padding: 40px 30px;
-            text-align: center;
-            position: relative;
-        }
-
-        .header::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><pattern id="grain" width="100" height="100" patternUnits="userSpaceOnUse"><circle cx="25" cy="25" r="1" fill="white" opacity="0.1"/><circle cx="75" cy="75" r="1" fill="white" opacity="0.1"/><circle cx="50" cy="10" r="0.5" fill="white" opacity="0.1"/><circle cx="10" cy="60" r="0.5" fill="white" opacity="0.1"/><circle cx="90" cy="40" r="0.5" fill="white" opacity="0.1"/></pattern></defs><rect width="100" height="100" fill="url(%23grain)"/></svg>');
-            opacity: 0.3;
-        }
-
-        .header-content {
-            position: relative;
-            z-index: 1;
-        }
-
-        .app-icon {
-            display: block;
-            width: 80px;
-            height: 80px;
-            border-radius: 20px;
-            margin: 0 auto 20px;
-            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
-        }
-
-        h1 {
-            font-size: 2.5rem;
-            font-weight: 700;
-            margin-bottom: 10px;
-            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-        }
-
-        .subtitle {
-            font-size: 1.1rem;
-            opacity: 0.9;
-            font-weight: 300;
-        }
-
-        .content {
-            padding: 40px 30px;
-        }
-
-        .intro {
-            background: #f8f9fa;
-            padding: 30px;
-            border-radius: 15px;
-            margin-bottom: 30px;
-            border-left: 5px solid #4CAF50;
-        }
-
-        .intro p {
-            font-size: 1.1rem;
-            color: #555;
-            margin-bottom: 15px;
-        }
-
-        .contact-info {
-            background: #e8f5e8;
-            padding: 20px;
-            border-radius: 10px;
-            margin-top: 20px;
-        }
-
-        .contact-info a {
-            color: #4CAF50;
-            text-decoration: none;
-            font-weight: 600;
-        }
-
-        .contact-info a:hover {
-            text-decoration: underline;
-        }
-
-        h2 {
-            color: #4CAF50;
-            font-size: 1.8rem;
-            margin: 40px 0 20px 0;
-            padding-bottom: 10px;
-            border-bottom: 2px solid #e9ecef;
-            font-weight: 600;
-        }
-
-        h3 {
-            color: #333;
-            font-size: 1.4rem;
-            margin: 30px 0 15px 0;
-            font-weight: 600;
-        }
-
-        h4 {
-            color: #555;
-            font-size: 1.2rem;
-            margin: 25px 0 10px 0;
-            font-weight: 600;
-        }
-
-        p {
-            margin-bottom: 15px;
-            color: #555;
-            font-size: 1rem;
-        }
-
-        ul, ol {
-            margin: 15px 0 15px 30px;
-            color: #555;
-        }
-
-        li {
-            margin-bottom: 8px;
-            line-height: 1.6;
-        }
-
-        .highlight {
-            background: #fff3cd;
-            padding: 20px;
-            border-radius: 10px;
-            border-left: 4px solid #ffc107;
-            margin: 20px 0;
-        }
-
-        .highlight strong {
-            color: #856404;
-        }
-
-        .toc {
-            background: #f8f9fa;
-            padding: 25px;
-            border-radius: 15px;
-            margin: 30px 0;
-        }
-
-        .toc h3 {
-            color: #4CAF50;
-            margin-bottom: 15px;
-        }
-
-        .toc ul {
-            list-style: none;
-            margin-left: 0;
-        }
-
-        .toc li {
-            margin-bottom: 8px;
-        }
-
-        .toc a {
-            color: #4CAF50;
-            text-decoration: none;
-            font-weight: 500;
-        }
-
-        .toc a:hover {
-            text-decoration: underline;
-        }
-
-        .section {
-            margin-bottom: 40px;
-        }
-
-        .footer {
-            background: #f8f9fa;
-            padding: 30px;
-            text-align: center;
-            color: #666;
-            border-top: 1px solid #e9ecef;
-        }
-
-        .footer p {
-            margin-bottom: 10px;
-        }
-
-        .last-updated {
-            font-style: italic;
-            color: #888;
-        }
-
-        @media (max-width: 768px) {
-            body {
-                padding: 10px;
+    <title>Impressum – Mensa Göttingen App</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+    <link rel="stylesheet" href="legal.css">
+    <!-- Until December 2026 this address was the privacy policy. Older app versions and
+         store listings still link here for it, some with an anchor: send those on. -->
+    <script>
+        (function () {
+            var german = (navigator.language || 'de').toLowerCase().indexOf('de') === 0;
+            var targets = {
+                '#datenschutz': 'datenschutz.html',
+                '#privacy': 'privacy.html',
+                '#photos-ratings': german ? 'datenschutz.html#fotos' : 'privacy.html#photos'
+            };
+            function forward() {
+                var target = targets[location.hash];
+                if (target) location.replace(target);
             }
-
-            .container {
-                border-radius: 15px;
-            }
-
-            .header {
-                padding: 30px 20px;
-            }
-
-            h1 {
-                font-size: 2rem;
-            }
-
-            .content {
-                padding: 30px 20px;
-            }
-
-            .intro {
-                padding: 20px;
-            }
-        }
-
-        /* Smooth scrolling */
-        html {
-            scroll-behavior: smooth;
-        }
-
-        /* Custom scrollbar */
-        ::-webkit-scrollbar {
-            width: 8px;
-        }
-
-        ::-webkit-scrollbar-track {
-            background: #f1f1f1;
-        }
-
-        ::-webkit-scrollbar-thumb {
-            background: #4CAF50;
-            border-radius: 4px;
-        }
-
-        ::-webkit-scrollbar-thumb:hover {
-            background: #45a049;
-        }
-    </style>
+            forward();
+            window.addEventListener('hashchange', forward);
+        })();
+    </script>
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <div class="header-content">
-                <img class="app-icon" src="app-icon.png" width="80" height="80" alt="Mensa Göttingen">
-                <h1>Privacy Policy</h1>
-                <p class="subtitle">Mensa Göttingen App</p>
-                <p class="last-updated">Last updated: December 21, 2026</p>
-            </div>
+<main>
+    <header class="page">
+        <img src="app-icon.png" width="48" height="48" alt="">
+        <div>
+            <div class="app">Mensa Göttingen</div>
+            <div class="note">Inoffizielle App – Daten: Studierendenwerk Göttingen</div>
         </div>
+    </header>
+    <nav class="pages">
+        <a href="./">Zur App</a>
+        <a href="datenschutz.html" id="datenschutz">Datenschutzerklärung</a>
+        <a href="privacy.html" id="privacy">Privacy policy (English)</a>
+        <a href="#english">Imprint (English)</a>
+    </nav>
 
-        <div class="content">
-            <div class="intro">
-                <p><strong>This Privacy Notice for Lars Kaesberg</strong> ("we," "us," or "our"), describes how and why we might access, collect, store, use, and/or share ("process") your personal information when you use our services ("Services"), including when you:</p>
-                <ul>
-                    <li>Download and use our mobile application (Mensa Göttingen), or any other application of ours that links to this Privacy Notice</li>
-                    <li>Engage with us in other related ways, including any sales, marketing, or events</li>
-                </ul>
-                <div class="contact-info">
-                    <p><strong>Questions or concerns?</strong> Reading this Privacy Notice will help you understand your privacy rights and choices. We are responsible for making decisions about how your personal information is processed. If you do not agree with our policies and practices, please do not use our Services. If you still have any questions or concerns, please contact us at <a href="mailto:sral1248@gmail.com">sral1248@gmail.com</a>.</p>
-                </div>
-            </div>
+    <h1>Impressum</h1>
+    <p class="updated">Stand: 27. Dezember 2026</p>
 
-            <div class="section">
-                <h2>SUMMARY OF KEY POINTS</h2>
-                <div class="highlight">
-                    <p><strong><em>This summary provides key points from our Privacy Notice, but you can find out more details about any of these topics by clicking the link following each key point or by using our table of contents below to find the section you are looking for.</em></strong></p>
-                </div>
+    <h2>Anbieter</h2>
+    <p>Angaben gemäß § 5 DDG. Anbieter der App „Mensa Göttingen“ (Android, iOS) und der Website mensa.larskaesberg.de:</p>
+    <address>
+        <p><strong>Lars Kaesberg</strong></p>
+        <!-- OWNER TODO: replace this block with the postal address (street, house number, postcode, town).
+             A summonable address is mandatory under § 5 DDG; do not publish the page without it. -->
+        <p class="placeholder">[PLATZHALTER – ladungsfähige Anschrift fehlt: Straße und Hausnummer, PLZ und Ort vom Betreiber einzutragen]</p>
+    </address>
 
-                <h3>What personal information do we process?</h3>
-                <p>When you visit, use, or navigate our Services, we may process personal information depending on how you interact with us and the Services, the choices you make, and the products and features you use. Learn more about personal information you disclose to us.</p>
+    <h2>Kontakt</h2>
+    <p>E-Mail: <a href="mailto:sral1248@gmail.com">sral1248@gmail.com</a></p>
 
-                <h3>Do we process any sensitive personal information?</h3>
-                <p>We may process sensitive personal information when necessary with your consent or as otherwise permitted by applicable law. Learn more about sensitive information we process.</p>
+    <h2>Keine App des Studierendenwerks</h2>
+    <p>Diese App ist ein privates Projekt und kein Angebot des Studierendenwerks Göttingen. Speisepläne, Preise, Öffnungszeiten, Allergene, Zusatzstoffe und Kennzeichnungen wie vegan, vegetarisch, laktosefrei oder halal stammen vom Studierendenwerk Göttingen und werden so angezeigt, wie sie dort abrufbar sind.</p>
 
-                <h3>Do we collect any information automatically?</h3>
-                <p>Some information — such as your Internet Protocol (IP) address and/or browser and device characteristics — is collected automatically when you visit our Services. Learn more about information collected automatically.</p>
+    <h2 id="allergene">Allergene und Kennzeichnungen: ohne Gewähr</h2>
+    <p>Alle Angaben zu Gerichten sind ohne Gewähr und können sich kurzfristig ändern. Verbindlich sind die Kennzeichnung an der Ausgabe und die Auskunft des Personals dort. Fehlt eine Angabe, heißt das nicht, dass ein Gericht frei von Allergenen ist. Spuren und Kreuzkontakte sind nicht erfasst. Wenn du eine Allergie oder Unverträglichkeit hast, frag bitte immer an der Ausgabe nach.</p>
 
-                <h3>How do we process your information?</h3>
-                <p>We process your information to provide, improve, and administer our Services, communicate with you, for security and fraud prevention, and to comply with law. We may also process your information for other purposes with your consent. We process your information only when we have a valid legal reason to do so. Learn more about how we process your information.</p>
+    <h2 id="fotos">Fotos: Du bist auf einem Foto zu sehen oder dein Recht ist verletzt?</h2>
+    <p>Fotos von Gerichten laden Gäste hoch. Wenn ein Foto dich zeigt, deine Rechte verletzt oder aus einem anderen Grund nicht online sein sollte, schreib an <a href="mailto:sral1248@gmail.com">sral1248@gmail.com</a>, am besten mit Gericht, Mensa und Datum. Dafür musst du die App nicht nutzen. In der App geht es schneller über „Melden“ unter dem Foto: Zeigt ein Foto eine Person, wird es nach der ersten Meldung ausgeblendet und geprüft.</p>
 
-                <h3>In what situations and with which parties do we share personal information?</h3>
-                <p>We may share information in specific situations and with specific third parties. Learn more about when and with whom we share your personal information.</p>
+    <h2>Haftung für Links</h2>
+    <p>Diese Seiten verlinken auf die Stores von Apple und Google und auf Seiten der genannten Dienstleister. Für deren Inhalte sind die jeweiligen Betreiber verantwortlich.</p>
 
-                <h3>How do we keep your information safe?</h3>
-                <p>We have organizational and technical processes and procedures in place to protect your personal information. However, no electronic transmission over the internet or information storage technology can be guaranteed to be 100% secure, so we cannot promise or guarantee that hackers, cybercriminals, or other unauthorized third parties will not be able to defeat our security and improperly collect, access, steal, or modify your information. Learn more about how we keep your information safe.</p>
-
-                <h3>What are your rights?</h3>
-                <p>Depending on where you are located geographically, the applicable privacy law may mean you have certain rights regarding your personal information. Learn more about your privacy rights.</p>
-
-                <h3>How do you exercise your rights?</h3>
-                <p>The easiest way to exercise your rights is by submitting a data subject access request, or by contacting us. We will consider and act upon any request in accordance with applicable data protection laws.</p>
-
-                <h3>Want to learn more about what we do with any information we collect?</h3>
-                <p>Review the privacy notice in full.</p>
-            </div>
-
-            <div class="section">
-                <h2>TABLE OF CONTENTS</h2>
-                <div class="toc">
-                    <h3>1. WHAT INFORMATION DO WE COLLECT?</h3>
-                    <ul>
-                        <li><a href="#personal-info">Personal information you disclose to us</a></li>
-                        <li><a href="#sensitive-info">Sensitive information</a></li>
-                        <li><a href="#payment-data">Payment data</a></li>
-                        <li><a href="#social-logins">Social media login data</a></li>
-                        <li><a href="#application-data">Application data</a></li>
-                        <li><a href="#device-data">Device data</a></li>
-                        <li><a href="#location-data">Location data</a></li>
-                    </ul>
-
-                    <h3>2. HOW DO WE PROCESS YOUR INFORMATION?</h3>
-                    <ul>
-                        <li><a href="#processing-purposes">Processing purposes</a></li>
-                        <li><a href="#legal-bases">Legal bases for processing</a></li>
-                    </ul>
-
-                    <h3>3. WHEN AND WITH WHOM DO WE SHARE YOUR PERSONAL INFORMATION?</h3>
-                    <ul>
-                        <li><a href="#sharing-situations">Sharing situations</a></li>
-                        <li><a href="#third-parties">Third parties</a></li>
-                    </ul>
-
-                    <h3>4. DO WE USE COOKIES AND OTHER TRACKING TECHNOLOGIES?</h3>
-                    <ul>
-                        <li><a href="#cookies">Cookies and tracking</a></li>
-                    </ul>
-
-                    <h3>5. HOW DO WE HANDLE YOUR SOCIAL LOGINS?</h3>
-                    <ul>
-                        <li><a href="#social-login-handling">Social login handling</a></li>
-                    </ul>
-
-                    <h3>6. HOW LONG DO WE KEEP YOUR INFORMATION?</h3>
-                    <ul>
-                        <li><a href="#retention">Information retention</a></li>
-                    </ul>
-
-                    <h3>7. HOW DO WE KEEP YOUR INFORMATION SAFE?</h3>
-                    <ul>
-                        <li><a href="#security">Security measures</a></li>
-                    </ul>
-
-                    <h3>8. DO WE COLLECT INFORMATION FROM MINORS?</h3>
-                    <ul>
-                        <li><a href="#minors">Information from minors</a></li>
-                    </ul>
-
-                    <h3>9. WHAT ARE YOUR PRIVACY RIGHTS?</h3>
-                    <ul>
-                        <li><a href="#privacy-rights">Your rights</a></li>
-                        <li><a href="#opt-out">Opt-out options</a></li>
-                        <li><a href="#account-info">Account information</a></li>
-                    </ul>
-
-                    <h3>10. CONTROLS FOR DO-NOT-TRACK FEATURES</h3>
-                    <ul>
-                        <li><a href="#dnt">Do-not-track features</a></li>
-                    </ul>
-
-                    <h3>11. DO WE MAKE UPDATES TO THIS NOTICE?</h3>
-                    <ul>
-                        <li><a href="#updates">Notice updates</a></li>
-                    </ul>
-
-                    <h3>12. HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</h3>
-                    <ul>
-                        <li><a href="#contact">Contact information</a></li>
-                    </ul>
-
-                    <h3>13. HOW CAN YOU REVIEW, UPDATE, OR DELETE THE DATA WE COLLECT FROM YOU?</h3>
-                    <ul>
-                        <li><a href="#data-management">Data management</a></li>
-                    </ul>
-
-                    <h3>14. MEAL PHOTOS, RATINGS AND REPORTS</h3>
-                    <ul>
-                        <li><a href="#photos-ratings">Photos, ratings and reports in the app</a></li>
-                    </ul>
-                </div>
-            </div>
-
-            <div class="section" id="personal-info">
-                <h2>1. WHAT INFORMATION DO WE COLLECT?</h2>
-                <h3>Personal information you disclose to us</h3>
-                <p><strong>In Short:</strong> We collect personal information that you provide to us.</p>
-                <p>We collect personal information that you voluntarily provide to us when you register on the Services, express an interest in obtaining information about us or our products and Services, when you participate in activities on the Services, or otherwise when you contact us.</p>
-                <p><strong>Personal Information Provided by You.</strong> The personal information that we collect depends on the context of your interactions with us and the Services, the choices you make, and the products and features you use. The personal information we collect may include the following:</p>
-                <ul>
-                    <li>names</li>
-                    <li>phone numbers</li>
-                    <li>email addresses</li>
-                    <li>mailing addresses</li>
-                    <li>usernames</li>
-                    <li>passwords</li>
-                    <li>contact preferences</li>
-                    <li>contact or authentication data</li>
-                    <li>billing addresses</li>
-                    <li>debit/credit card numbers</li>
-                </ul>
-                <p><strong>Sensitive Information.</strong> We may process sensitive information when necessary with your consent or as otherwise permitted by applicable law.</p>
-                <p><strong>Payment Data.</strong> We may collect data necessary to process your payment if you choose to make purchases, such as your payment instrument number, and the security code associated with your payment instrument. All payment data is stored by Stripe. You may find their privacy notice link(s) here: <a href="https://stripe.com/privacy" target="_blank">https://stripe.com/privacy</a>.</p>
-                <p><strong>Social Media Login Data.</strong> We may provide you with the option to register with us using your existing social media account details, like your Facebook, Twitter, or other social media account. If you choose to register in this way, we will collect certain profile information about you from the social media provider, as described in the section called "HOW DO WE HANDLE YOUR SOCIAL LOGINS?" below.</p>
-                <p><strong>Application Data.</strong> If you use our application(s), we also may collect the following information if you choose to provide us with access or permission:</p>
-                <ul>
-                    <li><strong>Geolocation Information.</strong> We may request access or permission to track location-based information from your mobile device, either continuously or while you are using our mobile application(s), to provide certain location-based services. If you wish to change our access or permissions, you may do so in your device's settings.</li>
-                    <li><strong>Mobile Device Access.</strong> We may request access or permission to certain features from your mobile device, including your mobile device's calendar, camera, contacts, reminders, sensors, SMS messages, social media accounts, storage, and other features. If you wish to change our access or permissions, you may do so in your device's settings.</li>
-                    <li><strong>Mobile Device Data.</strong> We automatically collect device information (such as your mobile device ID, model, and manufacturer), operating system, version information and system configuration information, device and application identification numbers, browser type and version, hardware model Internet service provider and/or mobile carrier, and Internet Protocol (IP) address (or proxy server). If you are using our application(s), we may also collect information about the phone network associated with your mobile device, your mobile device's operating system or platform, the type of mobile device you use, your mobile device's unique device ID, and information about the features of our application(s) you accessed.</li>
-                    <li><strong>Meal Photos, Ratings and Reports.</strong> If you upload a photo of a dish, rate a dish or report a photo, we process the data described in section 14 ("MEAL PHOTOS, RATINGS AND REPORTS").</li>
-                    <li><strong>Push Notifications.</strong> We may request to send you push notifications regarding your account or certain features of the application(s). If you wish to opt out from receiving these types of communications, you may turn them off in your device's settings.</li>
-                </ul>
-                <p>This information is primarily needed to maintain the security and operation of our application(s), for troubleshooting, and for our internal analytics and reporting purposes.</p>
-                <p>All personal information that you provide to us must be true, complete, and accurate, and you must notify us of any changes to such personal information.</p>
-            </div>
-
-            <div class="section" id="processing-purposes">
-                <h2>2. HOW DO WE PROCESS YOUR INFORMATION?</h2>
-                <p><strong>In Short:</strong> We process your information to provide, improve, and administer our Services, communicate with you, for security and fraud prevention, and to comply with law. We may also process your information for other purposes with your consent.</p>
-                <p><strong>We process your personal information for a variety of reasons, depending on how you interact with our Services, including:</strong></p>
-                <ul>
-                    <li><strong>To facilitate account creation and authentication and otherwise manage user accounts.</strong> We may process your information so you can create and log in to your account, as well as keep your account in working order.</li>
-                    <li><strong>To deliver and facilitate delivery of services to the user.</strong> We may process your information to provide you with the requested service.</li>
-                    <li><strong>To respond to user inquiries/offer support to users.</strong> We may process your information to respond to your inquiries and solve any potential issues you might have with the requested service.</li>
-                    <li><strong>To send administrative information to you.</strong> We may process your information to send you details about our products and services, changes to our terms and policies, and other similar information.</li>
-                    <li><strong>To fulfill and manage your orders.</strong> We may process your information to fulfill and manage your orders, payments, returns, and exchanges made through the Services.</li>
-                    <li><strong>To enable user-to-user communications.</strong> We may process your information if you choose to use any of our offerings that allow for communication with another user.</li>
-                    <li><strong>To request feedback.</strong> We may process your information when necessary to request feedback and to contact you about your use of our Services.</li>
-                    <li><strong>To send you marketing and promotional communications.</strong> We may process the personal information you send to us for our marketing purposes, if this is in accordance with your marketing preferences. You can opt out of our marketing emails at any time. For more information, see "WHAT ARE YOUR PRIVACY RIGHTS?" below.</li>
-                    <li><strong>To deliver targeted advertising to you.</strong> We may process your information to develop and display personalized content and advertising tailored to your interests, location, and more.</li>
-                    <li><strong>To protect our Services.</strong> We may process your information as part of our efforts to keep our Services safe and secure, including fraud monitoring and prevention.</li>
-                    <li><strong>To identify usage trends.</strong> We may process information about how you use our Services to better understand how they are being used so we can improve them.</li>
-                    <li><strong>To determine the effectiveness of our marketing and promotional campaigns.</strong> We may process your information to better understand how to provide marketing and promotional campaigns that are most relevant to you.</li>
-                    <li><strong>To save or protect an individual's vital interest.</strong> We may process your information when necessary to save or protect an individual's vital interest, such as to prevent harm.</li>
-                </ul>
-            </div>
-
-            <div class="section" id="sharing-situations">
-                <h2>3. WHEN AND WITH WHOM DO WE SHARE YOUR PERSONAL INFORMATION?</h2>
-                <p><strong>In Short:</strong> We may share information in specific situations described in this section and/or with the following third parties.</p>
-                <p><strong>We may need to share your personal information in the following situations:</strong></p>
-                <ul>
-                    <li><strong>Business Transfers.</strong> We may share or transfer your information in connection with, or during negotiations of, any merger, sale of company assets, financing, or acquisition of all or a portion of our business to another company.</li>
-                    <li><strong>When we use Google Maps Platform APIs.</strong> We may share your information with certain Google Maps Platform APIs (e.g., Google Maps API, Places API). To find out more about Google's Privacy Policy, please refer to this link.</li>
-                    <li><strong>Affiliates.</strong> We may share your information with our affiliates, in which case we will require those affiliates to honor this privacy notice. Affiliates include our parent company and any subsidiaries, joint venture partners, or other companies that we control or that are under common control with us.</li>
-                    <li><strong>Business Partners.</strong> We may share your information with our business partners to offer you certain products, services, or promotions.</li>
-                    <li><strong>Other Users.</strong> When you share personal information (for example, by posting comments, contributions, or other content to the Services) or otherwise interact with public areas of the Services, such personal information may be viewed by all users and may be publicly made available outside the Services in perpetuity. If you interact with other users of our Services and register for our Services through a social network (such as Facebook), your contacts on the social network will see your name, profile photo, and descriptions of your activity. Similarly, other users will be able to view descriptions of your activity, communicate with you within our Services, and view your profile.</li>
-                </ul>
-            </div>
-
-            <div class="section" id="cookies">
-                <h2>4. DO WE USE COOKIES AND OTHER TRACKING TECHNOLOGIES?</h2>
-                <p><strong>In Short:</strong> We may use cookies and other tracking technologies to collect and store your information.</p>
-                <p>We may use cookies and similar tracking technologies (like web beacons and pixels) to access or store information. Specific information about how we use such technologies and how you can refuse certain cookies is set out in our Cookie Notice.</p>
-            </div>
-
-            <div class="section" id="social-login-handling">
-                <h2>5. HOW DO WE HANDLE YOUR SOCIAL LOGINS?</h2>
-                <p><strong>In Short:</strong> If you choose to register or log in to our services using a social media account, we may have access to certain information about you.</p>
-                <p>Our Services offer you the ability to register and log in using your third-party social media account details (like your Facebook or Twitter logins). Where you choose to do this, we will receive certain profile information about you from your social media provider. The profile information we receive may vary depending on the social media provider concerned, but will often include your name, email address, friends list, profile picture as well as other information you choose to make public on such social media platform.</p>
-                <p>We will use the information we receive only for the purposes that are described in this privacy notice or that are otherwise made clear to you on the relevant Services. Please note that we do not control, and are not responsible for, other uses of your personal information by your third-party social media provider. We recommend that you review their privacy notice to understand how they collect, use, and share your personal information, and how you can set your privacy preferences on their sites and apps.</p>
-            </div>
-
-            <div class="section" id="retention">
-                <h2>6. HOW LONG DO WE KEEP YOUR INFORMATION?</h2>
-                <p><strong>In Short:</strong> We keep your information for as long as necessary to fulfill the purposes outlined in this privacy notice unless otherwise required by law.</p>
-                <p>We will only keep your personal information for as long as it is necessary for the purposes set out in this privacy notice, unless a longer retention period is required or permitted by law (such as tax, accounting, or other legal requirements). No purpose in this notice will require us keeping your personal information for longer than the period of time in which users have an account with us.</p>
-                <p>When we have no ongoing legitimate business need to process your personal information, we will either delete or anonymize such information, or, if this is not possible (for example, because your personal information has been stored in backup archives), then we will securely store your personal information and isolate it from any further processing until deletion is possible.</p>
-            </div>
-
-            <div class="section" id="security">
-                <h2>7. HOW DO WE KEEP YOUR INFORMATION SAFE?</h2>
-                <p><strong>In Short:</strong> We aim to protect your personal information through a system of organizational and technical security measures.</p>
-                <p>We have implemented appropriate and reasonable technical and organizational security measures designed to protect the security of any personal information we process. However, despite our safeguards and efforts to secure your information, no electronic transmission over the Internet or information storage technology can be guaranteed to be 100% secure, so we cannot promise or guarantee that hackers, cybercriminals, or other unauthorized third parties will not be able to defeat our security and improperly collect, access, steal, or modify your information. Although we will do our best to protect your personal information, transmission of personal information to and from our Services is at your own risk. You should only access the Services within a secure environment.</p>
-            </div>
-
-            <div class="section" id="minors">
-                <h2>8. DO WE COLLECT INFORMATION FROM MINORS?</h2>
-                <p><strong>In Short:</strong> We do not knowingly collect data from or market to children under 18 years of age.</p>
-                <p>We do not knowingly solicit data from or market to children under 18 years of age. By using the Services, you represent that you are at least 18 or that you are the parent or guardian of such a minor and consent to such minor dependent's use of the Services. If we learn that personal information from users less than 18 years of age has been collected, we will deactivate the account and take reasonable measures to promptly delete such data from our records. If you become aware of any data we may have collected from children under age 18, please contact us at sral1248@gmail.com.</p>
-            </div>
-
-            <div class="section" id="privacy-rights">
-                <h2>9. WHAT ARE YOUR PRIVACY RIGHTS?</h2>
-                <p><strong>In Short:</strong> In some regions, such as the European Economic Area (EEA), United Kingdom (UK), and Canada, you have rights that allow you greater access to and control over your personal information. You may review, change, or terminate your account at any time.</p>
-                <p>In some regions (like the EEA, UK, and Canada), you have certain rights under applicable data protection laws. These may include the right (i) to request access and obtain a copy of your personal information, (ii) to request rectification or erasure; (iii) to restrict the processing of your personal information; and (iv) if applicable, to data portability. In certain circumstances, you may also have the right to object to the processing of your personal information. You can make such a request by contacting us by using the contact details provided in the section "HOW CAN YOU CONTACT US ABOUT THIS NOTICE?" below.</p>
-                <p>We will consider and act upon any request in accordance with applicable data protection laws.</p>
-                <p>If you are located in the EEA or UK and you believe we are unlawfully processing your personal information, you also have the right to complain to your local data protection supervisory authority. You can find their contact details here: <a href="https://ec.europa.eu/justice/data-protection/bodies/authorities/index_en.htm" target="_blank">https://ec.europa.eu/justice/data-protection/bodies/authorities/index_en.htm</a>.</p>
-                <p>If you are located in Switzerland, the contact details for the data protection authorities are available here: <a href="https://www.edoeb.admin.ch/edoeb/en/home.html" target="_blank">https://www.edoeb.admin.ch/edoeb/en/home.html</a>.</p>
-                <p><strong>Withdrawing your consent:</strong> If we are relying on your consent to process your personal information, which may be express and/or implied consent depending on the applicable law, you have the right to withdraw your consent at any time. You can withdraw your consent at any time by contacting us by using the contact details provided in the section "HOW CAN YOU CONTACT US ABOUT THIS NOTICE?" below.</p>
-                <p>However, please note that this will not affect the lawfulness of the processing before its withdrawal, nor will it affect the processing of personal information conducted in reliance on lawful processing grounds other than consent.</p>
-                <p><strong>Opting out of marketing and promotional communications:</strong> You can unsubscribe from our marketing and promotional communications at any time by clicking on the unsubscribe link in the emails that we send, replying "STOP" or "UNSUBSCRIBE" to the SMS messages that we send, or by contacting us using the details provided in the section "HOW CAN YOU CONTACT US ABOUT THIS NOTICE?" below. You will then be removed from the marketing lists. However, we may still communicate with you — for example, to send you service-related messages that are necessary for the administration and use of your account, to respond to service requests, or for other non-marketing purposes.</p>
-                <p><strong>Account Information</strong></p>
-                <p>If you would at any time like to review or change the information in your account or terminate your account, you can:</p>
-                <ul>
-                    <li>Log in to your account settings and update your user account.</li>
-                </ul>
-                <p>Upon your request to terminate your account, we will deactivate or delete your account and information from our active databases. However, we may retain some information in our files to prevent fraud, troubleshoot problems, assist with any investigations, enforce our legal terms and/or comply with applicable legal requirements.</p>
-                <p><strong>Cookies and similar technologies:</strong> Most Web browsers are set to accept cookies by default. If you prefer, you can usually choose to set your browser to remove cookies and to reject cookies. If you choose to remove cookies or reject cookies, this could affect certain features or services of our Services. To opt out of interest-based advertising by advertisers on our Services visit <a href="http://www.aboutads.info/choices/" target="_blank">http://www.aboutads.info/choices/</a>.</p>
-                <p>If you have questions or comments about your privacy rights, you may email us at sral1248@gmail.com.</p>
-            </div>
-
-            <div class="section" id="dnt">
-                <h2>10. CONTROLS FOR DO-NOT-TRACK FEATURES</h2>
-                <p>Most web browsers and some mobile operating systems and mobile applications include a Do-Not-Track ("DNT") feature or setting you can activate to signal your privacy preference not to have data about your online browsing activities monitored and collected. At this stage no uniform technology standard for recognizing and implementing DNT signals has been finalized. As such, we do not currently respond to DNT browser signals or any other mechanism that automatically communicates your choice not to be tracked online. If a standard for online tracking is adopted that we must follow in the future, we will inform you about that practice in a revised version of this privacy notice.</p>
-            </div>
-
-            <div class="section" id="updates">
-                <h2>11. DO WE MAKE UPDATES TO THIS NOTICE?</h2>
-                <p><strong>In Short:</strong> Yes, we will update this notice as necessary to stay compliant with relevant laws.</p>
-                <p>We may update this privacy notice from time to time. The updated version will be indicated by an updated "Revised" date and the updated version will be effective as soon as it is accessible. If we make material changes to this privacy notice, we may notify you either by prominently posting a notice of such changes or by directly sending you a notification. We encourage you to review this privacy notice frequently to be informed of how we are protecting your information.</p>
-            </div>
-
-            <div class="section" id="contact">
-                <h2>12. HOW CAN YOU CONTACT US ABOUT THIS NOTICE?</h2>
-                <p>If you have questions or comments about this notice, you may email us at sral1248@gmail.com or contact us by post at:</p>
-                <div class="contact-info">
-                    <p><strong>Lars Kaesberg</strong></p>
-                </div>
-            </div>
-
-            <div class="section" id="data-management">
-                <h2>13. HOW CAN YOU REVIEW, UPDATE, OR DELETE THE DATA WE COLLECT FROM YOU?</h2>
-                <p>Based on the applicable laws of your country, you may have the right to request access to the personal information we collect from you, change that information, or delete it in some circumstances. To request to review, update, or delete your personal information, please contact us.</p>
-            </div>
-
-            <div class="section" id="photos-ratings">
-                <h2>14. MEAL PHOTOS, RATINGS AND REPORTS</h2>
-                <p><strong>In Short:</strong> Uploading photos and rating dishes is optional. Photos are checked automatically by OpenAI and then shown publicly in the app. Ratings, photos and reports are linked only to a random ID of your app installation, not to your name or an account.</p>
-                <ul>
-                    <li><strong>Installation ID.</strong> When you first use the app, it creates a random identifier that is not derived from your name, phone number, account or device hardware. It is sent with ratings, photo uploads and reports so that each installation counts once per dish, to limit how many photos can be uploaded per day, and to stop installations that break the photo rules from uploading. Uninstalling the app or deleting its data discards the identifier.</li>
-                    <li><strong>Photos.</strong> You can only upload a photo after accepting the photo rules shown in the app, and only photos taken with the camera inside the app (the app does not access your photo library). The app sends the photo to our backend, which shrinks it to at most 800 pixels and re-encodes it; this removes location data and other metadata. The photo is then sent to OpenAI (OpenAI, L.L.C., USA) to check automatically that it shows food and nothing inappropriate. Approved photos are stored by our hosting provider Supabase and shown to everyone using the app, next to the dish or side dish. If a photo is rejected, we do not store the image, only the result of the check, which we use to improve it.</li>
-                    <li><strong>Ratings.</strong> Star ratings are stored with the installation ID. The app shows only the average and the number of ratings.</li>
-                    <li><strong>Photographer name and views.</strong> Under a photo the app shows a random photographer name (for example "Hungry Dumpling"). It is computed from the installation ID and cannot be turned back into it; the same installation always gets the same name, so photos by the same installation can be recognised as such. When a photo appears on your screen, the app counts one view of it, once per installation, together with the installation ID (your own photos are not counted). Only the photographer sees how many people saw their photos; views are also kept per day for 60 days for the weekly numbers.</li>
-                    <li><strong>Leaderboard and weekly report.</strong> The photo leaderboard lists photographers by their random names, with how many photos they took and how many people saw them. On Android, the app can also notify you once a week how many people saw your photos; the number is fetched from our backend with your installation ID. Both are on by default and can be turned off together under Settings → Photos → "Leaderboard &amp; weekly report"; your photos still show your photographer name.</li>
-                    <li><strong>Reports.</strong> If you report a photo, we store the reason with your installation ID. A photo reported by several installations is removed automatically and reviewed by us; photos may also be removed without notice if they break the rules.</li>
-                    <li><strong>Legal basis.</strong> Your consent when you accept the photo rules and upload a photo (Art. 6(1)(a) GDPR), and our legitimate interest in running the ratings and preventing abuse (Art. 6(1)(f) GDPR).</li>
-                    <li><strong>Deleting your photos.</strong> You can delete a photo you uploaded at any time: open it in the app and tap "Delete" below it. This removes it from the app and deletes the image file; we keep only a record that the photo was withdrawn. You can also email us (see section 12) with the dish and the date to have a photo, or the ratings of your installation, deleted.</li>
-                    <li><strong>Service providers.</strong> OpenAI only checks the photo on our behalf; see <a href="https://openai.com/policies/privacy-policy" target="_blank">OpenAI's privacy policy</a>. Supabase hosts our database and storage; see <a href="https://supabase.com/privacy" target="_blank">Supabase's privacy policy</a>.</li>
-                </ul>
-            </div>
-        </div>
-
-        <div class="footer">
-            <p><strong>Mensa Göttingen App</strong></p>
-            <p>Privacy Policy | Last updated: December 21, 2026</p>
-            <p>For questions or concerns, contact us at <a href="mailto:sral1248@gmail.com">sral1248@gmail.com</a></p>
-        </div>
-    </div>
+    <h2 id="english">Imprint (English translation)</h2>
+    <p>The German text above is the authoritative version.</p>
+    <p>Provider of the app “Mensa Göttingen” (Android, iOS) and of the website mensa.larskaesberg.de, information under § 5 DDG (German Digital Services Act):</p>
+    <address>
+        <p><strong>Lars Kaesberg</strong></p>
+        <p class="placeholder">[PLACEHOLDER – postal address missing: street and house number, postcode and town to be filled in by the operator]</p>
+    </address>
+    <p>E-mail: <a href="mailto:sral1248@gmail.com">sral1248@gmail.com</a></p>
+    <p><strong>Not an app of the Studierendenwerk.</strong> This app is a private project and not a service of Studierendenwerk Göttingen. Menus, prices, opening hours, allergens, additives and labels such as vegan, vegetarian, lactose-free or halal come from Studierendenwerk Göttingen and are shown as they are available there.</p>
+    <p><strong>Allergens and labels: no guarantee.</strong> All information about dishes is shown without guarantee and can change at short notice. What counts is the labelling at the counter and what the staff there tell you. A missing entry does not mean a dish is free from allergens. Traces and cross-contact are not covered. If you have an allergy or intolerance, always ask at the counter.</p>
+    <p><strong>Photos.</strong> Photos of dishes are uploaded by guests. If a photo shows you, infringes your rights or should not be online for another reason, write to <a href="mailto:sral1248@gmail.com">sral1248@gmail.com</a>, ideally with the dish, canteen and date. You do not need to use the app for that. In the app, “Report” below the photo is faster: a photo that shows a person is hidden after the first report and then reviewed.</p>
+</main>
+<footer class="page">Mensa Göttingen · <a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <a href="privacy.html">Privacy</a></footer>
 </body>
 </html>

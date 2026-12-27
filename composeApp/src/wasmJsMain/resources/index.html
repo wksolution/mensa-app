@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     
     <!-- Primary Meta Tags -->
-    <title>Mensa Göttingen - Speiseplan Studierendenwerk</title>
-    <meta name="title" content="Mensa Göttingen - Speiseplan Studierendenwerk">
-    <meta name="description" content="Aktueller Speiseplan der Mensen in Göttingen. Zentralmensa, Mensa am Turm, Nordmensa und mehr. Vegetarische, vegane und Klimaessen-Optionen auf einen Blick.">
+    <title>Mensa Göttingen – Speiseplan (inoffizielle App)</title>
+    <meta name="title" content="Mensa Göttingen – Speiseplan (inoffizielle App)">
+    <meta name="description" content="Inoffizielle App mit dem Speiseplan der Mensen in Göttingen: Zentralmensa, Mensa am Turm, Nordmensa und mehr. Daten: Studierendenwerk Göttingen, ohne Gewähr.">
     <meta name="keywords" content="Mensa, Göttingen, Speiseplan, Studierendenwerk, Universität Göttingen, Zentralmensa, Nordmensa, Mensa am Turm, Vegan, Vegetarisch, Klimaessen, NDS Menü">
     <meta name="author" content="Lars Kaesberg">
     
@@ -28,15 +28,10 @@
     
     <!-- Open Graph / Social Media -->
     <meta property="og:type" content="website">
-    <meta property="og:url" content="https://www.studierendenwerk-goettingen.de/campusgastronomie/mensen">
-    <meta property="og:title" content="Mensa Göttingen - Speiseplan Studierendenwerk">
-    <meta property="og:description" content="Aktueller Speiseplan der Mensen des Studierendenwerks Göttingen.">
+    <meta property="og:url" content="https://mensa.larskaesberg.de/">
+    <meta property="og:title" content="Mensa Göttingen – Speiseplan (inoffizielle App)">
+    <meta property="og:description" content="Inoffizielle App mit dem Speiseplan der Mensen in Göttingen. Daten: Studierendenwerk Göttingen.">
     <meta property="og:image" content="app-icon.png">
-    
-    <!-- Preconnect for performance -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet">
     
     <!-- Styles -->
     <link type="text/css" rel="stylesheet" href="styles.css">
@@ -124,9 +119,15 @@
     <!-- Loading indicator while WASM loads -->
     <div id="loading" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; background: #f5fafb; z-index: 9999;">
         <div style="text-align: center;">
-            <div style="font-size: 48px; margin-bottom: 16px;">🍽️</div>
+            <!-- The app's own icon: an emoji here needed a font from Google's servers on some systems. -->
+            <img src="app-icon.png" width="64" height="64" alt="" style="border-radius: 14px; margin-bottom: 16px;">
             <div id="loading-text" style="color: #006876; font-family: system-ui, sans-serif; font-size: 18px;">Mensa Göttingen wird geladen...</div>
-            <div style="color: #6f797c; font-family: system-ui, sans-serif; font-size: 12px; margin-top: 8px;">Studierendenwerk Göttingen</div>
+            <div style="color: #6f797c; font-family: system-ui, sans-serif; font-size: 12px; margin-top: 8px;">Inoffizielle App – Daten: Studierendenwerk Göttingen</div>
+            <div style="font-family: system-ui, sans-serif; font-size: 12px; margin-top: 14px;">
+                <a href="impressum.html" style="color: #006876;">Impressum</a>
+                <span style="color: #6f797c;"> · </span>
+                <a href="datenschutz.html" style="color: #006876;">Datenschutz</a>
+            </div>
             <!-- Shown by the loading screen control in <head> when the app is slow or fails to start -->
             <div id="loading-problem" style="display: none; max-width: 320px; margin: 28px auto 0; padding: 0 24px; font-family: system-ui, sans-serif;">
                 <div id="loading-problem-title" style="color: #1b1c1a; font-size: 15px; font-weight: 600;"></div>
