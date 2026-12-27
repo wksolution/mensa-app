@@ -30,7 +30,9 @@
 //   • rejected photos are never stored, only the verdict is logged in
 //     meal_photos for tuning the thresholds;
 //   • an install with BAN_AFTER_HIDDEN photos taken down (reported by guests
-//     or hidden by hand — not ones it withdrew itself) can't upload any more.
+//     or hidden by hand — not ones it withdrew itself, and not ones hidden
+//     after a single "shows a person" report until someone has looked at
+//     them) can't upload any more.
 //
 // Taking a photo down: `update meal_photos set status = 'hidden' where id = …`
 // — a trigger takes it out of the gallery. Guests' reports: see report_photo
@@ -46,7 +48,10 @@
 //
 // The row stays, as status 'hidden' with reason 'withdrawn': it doesn't count
 // towards the upload ban. A photo already taken down after reports is left
-// for review as it is.
+// for review as it is — except one hidden after a single "shows a person"
+// report (reason 'person_reported', see 20261227_person_report_hides_at_once):
+// the uploader agreeing that it should go is the review, and the person shown
+// is served best by the file being gone.
 //
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, OPENAI_API_KEY.
 // Optional: DECISION_MODEL (gpt-6-luna), DEVICE_DAILY_LIMIT (10),
@@ -113,14 +118,21 @@ async function attemptsSince(since: string, deviceId?: string): Promise<number> 
   return count ?? 0;
 }
 
-/** This install's photos that were taken down, not counting ones it withdrew itself. */
+/** Hidden after one "shows a person" report and not looked at yet (report_photo). */
+const PERSON_REPORTED = 'person_reported';
+
+/**
+ * This install's photos that were taken down, not counting ones it withdrew
+ * itself, nor ones a single report hid until review: one guest's word must
+ * not be enough to lock another out.
+ */
 async function takenDown(deviceId: string): Promise<number> {
   const { count, error } = await supabase
     .from('meal_photos')
     .select('id', { count: 'exact', head: true })
     .eq('device_id', deviceId)
     .eq('status', 'hidden')
-    .or('reason.is.null,reason.neq.withdrawn');
+    .or(`reason.is.null,reason.not.in.(withdrawn,${PERSON_REPORTED})`);
   if (error) throw error;
   return count ?? 0;
 }
@@ -233,7 +245,7 @@ async function deleteOwnPhoto(url: URL): Promise<Response> {
   if (!photo) return json({ status: 'deleted' });
   if (photo.device_id !== deviceId) return fail(403, 'not your photo');
 
-  if (photo.status === 'approved') {
+  if (photo.status === 'approved' || (photo.status === 'hidden' && photo.reason === PERSON_REPORTED)) {
     // The trigger takes it out of the dish's (or side's) gallery.
     const { error: upErr } = await supabase
       .from('meal_photos')
