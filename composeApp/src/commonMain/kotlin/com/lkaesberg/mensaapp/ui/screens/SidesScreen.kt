@@ -44,6 +44,7 @@ import com.lkaesberg.mensaapp.i18n.sideKindLabel
 import com.lkaesberg.mensaapp.ui.MensaTheme
 import com.lkaesberg.mensaapp.ui.MonoNumericStyle
 import com.lkaesberg.mensaapp.ui.components.EmptyState
+import com.lkaesberg.mensaapp.ui.components.FoodInfoNotice
 import com.lkaesberg.mensaapp.ui.components.Eyebrow
 import com.lkaesberg.mensaapp.ui.components.MTopBar
 import com.lkaesberg.mensaapp.ui.components.SidePhoto
@@ -100,6 +101,10 @@ fun SidesScreen(
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // First in the list, so it is read before anything is picked from it.
+            item(key = "food-info") {
+                FoodInfoNotice(s.legal.sidesNotice, modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp))
+            }
             groups.forEachIndexed { gi, group ->
                 item(key = "header-$gi") {
                     val info = state.selectedInfo()

@@ -1,6 +1,7 @@
 package com.lkaesberg.mensaapp.i18n
 
 import androidx.compose.runtime.compositionLocalOf
+import com.lkaesberg.mensaapp.CONTACT_EMAIL
 import com.lkaesberg.mensaapp.data.Locale
 import com.lkaesberg.mensaapp.data.SideKind
 import com.lkaesberg.mensaapp.data.UserRole
@@ -139,6 +140,8 @@ data class Strings(
     val notification: NotificationStrings,
     // Connecting devices with a code (Settings → Geräte)
     val sync: SyncStrings,
+    // Allergens and diet labels (whose data it is, what it doesn't promise) and the legal links
+    val legal: LegalStrings,
 
     // Status row
     val openClosedDot: String,
@@ -330,6 +333,34 @@ data class CommunityStrings(
     val photoWeekText: (name: String, total: Int) -> String,
 )
 
+/**
+ * The small print around allergens, additives and diet labels, and the legal
+ * links. The data is the Studierendenwerk's, passed on as it arrives: the app
+ * says so wherever it shows it, and says "nothing provided" instead of showing
+ * nothing, because an empty space reads as "free from".
+ */
+class LegalStrings(
+    /** In place of the chips when neither allergens nor additives arrived. */
+    val nothingProvided: String,
+    /** Above the additive chips when additives arrived but no allergens. */
+    val noAllergensProvided: String,
+    /** Always under the allergen block. */
+    val allergenNotice: String,
+    /** Added on a side or dessert counter's page: one list for several items. */
+    val counterNotice: String,
+    /** In place of the diet pills when no label arrived. */
+    val noLabelsProvided: String,
+    /** Always under the diet pills. */
+    val dietNotice: String,
+    /** On the sides and desserts screens and a side's own page. */
+    val sidesNotice: String,
+    val dietHalal: String,
+    val dietLactoseFree: String,
+    val imprint: String,
+    /** Under the legal links: this is not the Studierendenwerk's app. */
+    val unofficial: String,
+)
+
 /** Connecting devices with a code: same photos, likes, ratings and favourites. */
 class SyncStrings(
     val section: String,
@@ -493,6 +524,19 @@ val StringsDe = Strings(
         back = "Zurück",
         close = "Schließen",
     ),
+    legal = LegalStrings(
+        nothingProvided = "Keine Angaben übermittelt.",
+        noAllergensProvided = "Keine Allergene übermittelt.",
+        allergenNotice = "Die Angaben stammen vom Studierendenwerk Göttingen und sind ohne Gewähr. Sie können sich kurzfristig ändern. Verbindlich sind die Kennzeichnung an der Ausgabe und die Auskunft des Personals dort. Fehlt eine Angabe, heißt das nicht, dass das Gericht frei von Allergenen ist. Spuren und Kreuzkontakte sind nicht erfasst.",
+        counterNotice = "An dieser Theke gibt es mehrere Speisen. Die Angaben lassen sich keiner einzelnen Speise zuordnen.",
+        noLabelsProvided = "Keine Kennzeichnung übermittelt.",
+        dietNotice = "Kennzeichnungen wie vegan, vegetarisch, laktosefrei oder halal stammen vom Studierendenwerk Göttingen und sind ohne Gewähr. Fehlt eine Kennzeichnung, sagt das nichts über das Gericht aus. Verbindlich ist die Kennzeichnung an der Ausgabe.",
+        sidesNotice = "Für einzelne Beilagen und Desserts zeigt die App keine Allergene, Zusatzstoffe oder Kennzeichnungen wie vegan, vegetarisch, laktosefrei oder halal. Das heißt nicht, dass sie frei von Allergenen sind. Verbindlich sind die Kennzeichnung an der Ausgabe und die Auskunft des Personals dort.",
+        dietHalal = "Halal",
+        dietLactoseFree = "Laktosefrei",
+        imprint = "Impressum",
+        unofficial = "Inoffizielle App – Daten: Studierendenwerk Göttingen",
+    ),
     notification = NotificationStrings(
         channelName = "Favoriten heute",
         channelDescription = "Eine Erinnerung am Tag, wenn ein Lieblingsgericht auf dem Plan steht",
@@ -527,12 +571,13 @@ val StringsDe = Strings(
     photoSideTitle = "Fotos",
     photoNoGuestPhotos = "Noch keine Fotos von Gästen.",
     photoTermsTitle = "Regeln für Fotos",
-    photoTermsIntro = "Deine Fotos sind für alle in der App zu sehen. Mit „Zustimmen“ akzeptierst du diese Regeln:",
+    photoTermsIntro = "Deine Fotos sind für alle in der App und im Web zu sehen. Mit „Zustimmen“ akzeptierst du diese Regeln:",
     photoTerms = listOf(
         "Nur Essen" to "Fotografiere das Gericht, das du bekommen hast – ohne Personen oder Gesichter.",
         "Nichts Anstößiges" to "Keine Nacktheit, Gewalt, Drogen, Beleidigungen, Werbung und keine persönlichen Daten wie Namen oder Telefonnummern.",
         "Automatische Prüfung" to "Bevor ein Foto erscheint, prüft es ein KI-Dienst von OpenAI. Gespeichert wird es verkleinert und ohne Standortdaten.",
-        "Melden und Entfernen" to "Alle können Fotos melden. Gemeldete Fotos können ohne Rückfrage entfernt werden, und wer wiederholt gegen die Regeln verstößt, kann keine Fotos mehr hochladen. Dein eigenes Foto kannst du jederzeit über „Löschen“ darunter entfernen.",
+        "Melden und Entfernen" to "Alle können Fotos melden. Zeigt ein Foto eine Person, blenden wir es schon nach der ersten Meldung aus und prüfen es. Gemeldete Fotos können ohne Rückfrage entfernt werden, und wer wiederholt gegen die Regeln verstößt, kann keine Fotos mehr hochladen. Dein eigenes Foto kannst du jederzeit über „Löschen“ darunter entfernen. Wer die App nicht nutzt, schreibt an $CONTACT_EMAIL.",
+        "Dein Foto, ab 16" to "Lade nur Fotos hoch, die du selbst gemacht hast. Du räumst uns das einfache, nicht ausschließliche Recht ein, dein Foto zu speichern, zu verkleinern und in der App und im Web zu zeigen, bis es gelöscht wird. Fotos hochladen darfst du ab 16 Jahren.",
     ),
     photoTermsAgree = "Zustimmen",
     privacyPolicy = "Datenschutzerklärung",
@@ -544,7 +589,7 @@ val StringsDe = Strings(
         "not_food" to "Kein Essen oder falsches Gericht",
         "other" to "Etwas anderes",
     ),
-    photoReportThanks = "Danke! Das Foto ist für dich ausgeblendet. Nach weiteren Meldungen nehmen wir es ganz heraus.",
+    photoReportThanks = "Danke! Das Foto ist für dich ausgeblendet. Zeigt es eine Person, blenden wir es für alle aus und prüfen es. Sonst nehmen wir es nach weiteren Meldungen heraus.",
     photoReportFailed = "Melden hat nicht geklappt. Prüfe deine Verbindung.",
     photoYours = "Dein Foto",
     photoDelete = "Löschen",
@@ -820,6 +865,19 @@ val StringsEn = Strings(
         back = "Back",
         close = "Close",
     ),
+    legal = LegalStrings(
+        nothingProvided = "No information provided.",
+        noAllergensProvided = "No allergens provided.",
+        allergenNotice = "This information comes from Studierendenwerk Göttingen and is shown without guarantee. It can change at short notice. What counts is the labelling at the counter and what the staff there tell you. A missing entry does not mean the dish is free from allergens. Traces and cross-contact are not covered.",
+        counterNotice = "This counter offers several items. The information cannot be matched to a single one.",
+        noLabelsProvided = "No labels provided.",
+        dietNotice = "Labels such as vegan, vegetarian, lactose-free or halal come from Studierendenwerk Göttingen and are shown without guarantee. A missing label says nothing about the dish. What counts is the labelling at the counter.",
+        sidesNotice = "For single sides and desserts the app shows no allergens, additives or labels such as vegan, vegetarian, lactose-free or halal. That does not mean they are free from allergens. What counts is the labelling at the counter and what the staff there tell you.",
+        dietHalal = "Halal",
+        dietLactoseFree = "Lactose-free",
+        imprint = "Imprint",
+        unofficial = "Unofficial app – data: Studierendenwerk Göttingen",
+    ),
     notification = NotificationStrings(
         channelName = "Favorites today",
         channelDescription = "One reminder on the day a favorite dish is on the menu",
@@ -854,12 +912,13 @@ val StringsEn = Strings(
     photoSideTitle = "Photos",
     photoNoGuestPhotos = "No photos by guests yet.",
     photoTermsTitle = "Photo rules",
-    photoTermsIntro = "Your photos can be seen by everyone in the app. By tapping “Agree” you accept these rules:",
+    photoTermsIntro = "Your photos can be seen by everyone in the app and on the web. By tapping “Agree” you accept these rules:",
     photoTerms = listOf(
         "Food only" to "Photograph the dish you were served – no people or faces.",
         "Nothing offensive" to "No nudity, violence, drugs, insults, advertising and no personal details such as names or phone numbers.",
         "Automatic check" to "Before a photo appears, an AI service by OpenAI checks it. It is stored downsized and without location data.",
-        "Reports and removal" to "Anyone can report a photo. Reported photos may be removed without notice, and anyone who breaks the rules repeatedly can't upload photos any more. You can delete your own photo at any time with “Delete” below it.",
+        "Reports and removal" to "Anyone can report a photo. If a photo shows a person, we hide it after the first report and review it. Reported photos may be removed without notice, and anyone who breaks the rules repeatedly can't upload photos any more. You can delete your own photo at any time with “Delete” below it. If you don't use the app, write to $CONTACT_EMAIL.",
+        "Your photo, 16 and over" to "Only upload photos you took yourself. You give us a simple, non-exclusive right to store your photo, resize it and show it in the app and on the web until it is deleted. You must be at least 16 to upload photos.",
     ),
     photoTermsAgree = "Agree",
     privacyPolicy = "Privacy policy",
@@ -871,7 +930,7 @@ val StringsEn = Strings(
         "not_food" to "Not food or the wrong dish",
         "other" to "Something else",
     ),
-    photoReportThanks = "Thanks! The photo is hidden for you. After more reports we take it down completely.",
+    photoReportThanks = "Thanks! The photo is hidden for you. If it shows a person, we hide it for everyone and review it. Otherwise we take it down after more reports.",
     photoReportFailed = "Reporting didn't work. Check your connection.",
     photoYours = "Your photo",
     photoDelete = "Delete",

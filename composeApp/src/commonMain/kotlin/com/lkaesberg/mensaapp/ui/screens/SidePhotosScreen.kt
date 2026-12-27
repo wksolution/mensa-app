@@ -55,6 +55,7 @@ import com.lkaesberg.mensaapp.ui.components.MTopBar
 import com.lkaesberg.mensaapp.ui.components.PageDots
 import com.lkaesberg.mensaapp.ui.components.PhotoGallery
 import com.lkaesberg.mensaapp.ui.components.DeletePhotoDialog
+import com.lkaesberg.mensaapp.ui.components.FoodInfoNotice
 import com.lkaesberg.mensaapp.ui.components.DeletePhotoLink
 import com.lkaesberg.mensaapp.ui.components.ReportPhotoDialog
 import com.lkaesberg.mensaapp.ui.components.ReportPhotoLink
@@ -196,6 +197,8 @@ fun SidePhotosScreen(
                 Spacer(Modifier.height(4.dp))
                 Text(text = s.photoNoGuestPhotos, color = palette.sub, fontSize = 13.sp, lineHeight = 18.sp)
             }
+            Spacer(Modifier.height(12.dp))
+            FoodInfoNotice(s.legal.sidesNotice)
             if (canAddPhoto) {
                 Spacer(Modifier.height(20.dp))
                 PrimaryAction(

@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -75,6 +76,7 @@ import com.lkaesberg.mensaapp.ui.MensaTheme
 import com.lkaesberg.mensaapp.ui.MonoNumericStyle
 import com.lkaesberg.mensaapp.ui.components.AllergenChips
 import com.lkaesberg.mensaapp.ui.components.DietPip
+import com.lkaesberg.mensaapp.ui.components.FoodInfoNotice
 import com.lkaesberg.mensaapp.ui.components.PageDots
 import com.lkaesberg.mensaapp.ui.components.SidePhoto
 import com.lkaesberg.mensaapp.ui.components.DeletePhotoDialog
@@ -387,8 +389,16 @@ fun MealDetailScreen(
                     ReplaceGeneratedPhoto(onTakePhoto = onAddPhoto)
                 }
                 Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    target.meals?.icons.orEmpty().forEach { kind ->
+                val dietLabels = target.meals?.icons.orEmpty()
+                if (dietLabels.isEmpty()) {
+                    // No pill reads as "no meat", "no lactose": say that nothing arrived.
+                    Text(LocalStrings.current.legal.noLabelsProvided, color = palette.ink, fontSize = 13.sp)
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    dietLabels.forEach { kind ->
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(100.dp))
@@ -408,6 +418,8 @@ fun MealDetailScreen(
                         }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                FoodInfoNotice(LocalStrings.current.legal.dietNotice)
             }
         }
         if (canRate) {
@@ -505,19 +517,33 @@ fun MealDetailScreen(
                 }
             }
         }
-        if (enriched.allergens.isNotEmpty() || enriched.additives.isNotEmpty()) {
-            item {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        // Always there: a missing block would read as "no allergens".
+        item {
+            val legal = LocalStrings.current.legal
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(
+                    text = LocalStrings.current.allergens,
+                    color = palette.sub,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                )
+                Spacer(Modifier.height(8.dp))
+                if (enriched.allergens.isEmpty()) {
                     Text(
-                        text = LocalStrings.current.allergens,
-                        color = palette.sub,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
+                        text = if (enriched.additives.isEmpty()) legal.nothingProvided else legal.noAllergensProvided,
+                        color = palette.ink,
+                        fontSize = 13.sp,
                     )
-                    Spacer(Modifier.height(8.dp))
+                    if (enriched.additives.isNotEmpty()) Spacer(Modifier.height(8.dp))
+                }
+                if (enriched.allergens.isNotEmpty() || enriched.additives.isNotEmpty()) {
                     AllergenChips(allergens = enriched.allergens, additives = enriched.additives)
                 }
+                Spacer(Modifier.height(10.dp))
+                FoodInfoNotice(
+                    if (isCounterTarget) legal.allergenNotice + " " + legal.counterNotice else legal.allergenNotice,
+                )
             }
         }
         if (isFav) {

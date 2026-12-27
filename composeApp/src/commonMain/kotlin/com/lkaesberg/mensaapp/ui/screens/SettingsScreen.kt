@@ -39,6 +39,7 @@ import com.lkaesberg.mensaapp.i18n.LocalStrings
 import com.lkaesberg.mensaapp.i18n.roleLong
 import com.lkaesberg.mensaapp.ui.MensaTheme
 import com.lkaesberg.mensaapp.ui.components.LinkDevicesDialog
+import com.lkaesberg.mensaapp.ui.components.ImprintLink
 import com.lkaesberg.mensaapp.ui.components.PrivacyPolicyLink
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Devices
@@ -337,6 +338,16 @@ fun SettingsScreen(
                 PrivacyPolicyLink()
             }
             DividerLine()
+            Box(modifier = Modifier.fillMaxWidth().background(palette.surface).padding(horizontal = 14.dp, vertical = 6.dp)) {
+                ImprintLink()
+            }
+            DividerLine()
+            Text(
+                text = s.legal.unofficial,
+                color = palette.sub,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            )
             Spacer(Modifier.height(40.dp))
         }
     }

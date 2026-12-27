@@ -133,6 +133,8 @@ object DietColors {
         "regional" -> "R"
         "klimaessen" -> "C"
         "nds" -> "NDS"
+        "halal" -> "H"
+        "lakto" -> "L"
         else -> "?"
     }
 
@@ -148,6 +150,8 @@ object DietColors {
         "regional" -> s.dietRegional
         "klimaessen" -> s.dietClimate
         "nds" -> s.dietNds
+        "halal" -> s.legal.dietHalal
+        "lakto" -> s.legal.dietLactoseFree
         else -> kind.replaceFirstChar { it.uppercase() }
     }
 }
